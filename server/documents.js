@@ -34,7 +34,7 @@ const pdfUpload = multer({
 }).single('file')
 
 /** Multer with a friendly message for files that are too large or not PDF. */
-function withFile(req, res, next) {
+export function withFile(req, res, next) {
   pdfUpload(req, res, (error) => {
     if (!error) {
       // The name and type come from the browser: check that the content really is a PDF.
@@ -69,13 +69,13 @@ function bodyOf(req) {
   try { return JSON.parse(req.body.data) } catch { return {} }
 }
 
-const removeFile = (stored) => {
+export const removeFile = (stored) => {
   if (!stored) return
   const full = path.join(fileDir, path.basename(stored))
   fs.promises.unlink(full).catch(() => {})
 }
 /** Drops the file just uploaded when the request is rejected. */
-const discard = (req) => removeFile(req.file?.filename)
+export const discard = (req) => removeFile(req.file?.filename)
 
 const fileOf = (row) => (row.file_path ? { name: row.file_name || 'documento.pdf', size: Number(row.file_size || 0) } : null)
 
@@ -286,7 +286,7 @@ function organizationInput(body) {
 /* ---------------------------------------------------------------- files */
 
 /** Sends a stored PDF: inline to view it in the browser, or as an attachment to download it. */
-function sendPdf(res, row, inline) {
+export function sendPdf(res, row, inline) {
   if (!row?.file_path) return bad(res, 'Este registro no tiene un documento adjunto.', 404)
   const full = path.join(fileDir, path.basename(row.file_path))
   if (!fs.existsSync(full)) return bad(res, 'El archivo ya no se encuentra en el servidor.', 404)

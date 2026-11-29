@@ -75,6 +75,8 @@ export const VIEWS = [
   { key: 'documentos.organizacion', module: 'documentos', label: '2. Organización institucional', paths: ['/admin/documentos/organizacion'] },
   { key: 'documentos.externos', module: 'documentos', label: '3. Documentos de entidades externas', paths: ['/admin/documentos/externos'] },
   { key: 'documentos.administrativos', module: 'documentos', label: '4. Documentos administrativos', paths: ['/admin/documentos/administrativos'] },
+  { key: 'documentos.mesa', module: 'documentos', label: '5. Mesa de Partes', paths: ['/admin/documentos/mesa-partes'] },
+  { key: 'documentos.expedientes', module: 'documentos', label: '6. Expedientes documentales (Dirección)', paths: ['/admin/documentos/expedientes'] },
   { key: 'reservas.solicitudes', module: 'reservas', label: 'Solicitudes', paths: ['/admin/solicitudes'] },
   { key: 'reservas.calendario', module: 'reservas', label: 'Calendario de reservas', paths: ['/admin/calendario'] },
   { key: 'reservas.horarios', module: 'reservas', label: 'Horarios fijos', paths: ['/admin/horarios'] },

@@ -42,6 +42,8 @@ import {
   Users,
   Wrench,
   X,
+  MailOpen,
+  FolderInput,
 } from 'lucide-react'
 import { SCHOOL } from '../lib/school'
 import schoolLogo from '../assets/logo-colegio.jpg'
@@ -126,6 +128,8 @@ const adminNav = [
       { to: '/admin/documentos/organizacion', label: '2. Organización institucional', icon: Network },
       { to: '/admin/documentos/externos', label: '3. Documentos de entidades externas', icon: Inbox },
       { to: '/admin/documentos/administrativos', label: '4. Documentos administrativos', icon: FolderOpen },
+      { to: '/admin/documentos/mesa-partes', label: '5. Mesa de Partes', icon: MailOpen },
+      { to: '/admin/documentos/expedientes', label: '6. Expedientes documentales', icon: FolderInput },
     ],
   },
   {

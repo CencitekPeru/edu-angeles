@@ -55,6 +55,7 @@ const TONE_DOT = {
   green: 'bg-[#3f7d5c]',
   amber: 'bg-[#b7832f]',
   red: 'bg-[#b4413c]',
+  neutral: 'bg-slate-400',
 }
 
 export function StatCard({ icon: Icon, label, value, hint, tone = 'blue', to, onClick }) {
@@ -156,6 +157,11 @@ export function Pill({ value, className }) {
     Archivado: 'neutral',
     Vencido: 'bad',
     'En trámite': 'warn',
+    // Mesa de Partes
+    Registrado: 'brand',
+    'Remitido a Dirección': 'brand',
+    'En revisión': 'warn',
+    'Por revisar': 'warn',
     Anulado: 'neutral',
   }
   const labels = {

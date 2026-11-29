@@ -32,3 +32,21 @@ export const ADMIN_DOC_STATUS = ['En trámite', 'Atendido', 'Archivado', 'Anulad
 
 /** Areas of the school, used as owner of administrative documents and as related area of instruments. */
 export const AREAS = ['Dirección', 'Subdirección', 'Coordinación CIST', 'Coordinación Académica', 'Coordinación de TOE', 'Secretaría', 'Administración', 'Psicología', 'Biblioteca', 'Otra área']
+
+/* 5. Mesa de Partes: physical documents received at the school, sent to Dirección and derived to an area. */
+export const MP_DOC_TYPES = ['Solicitud', 'Oficio', 'Informe', 'Carta', 'Memorándum', 'Resolución', 'Reclamo', 'Constancia', 'Expediente', 'Otro']
+export const MP_SENDER_TYPES = ['Persona natural', 'Padre de familia', 'Docente', 'Personal administrativo', 'Entidad pública', 'Entidad privada']
+/**
+ * Route of an expediente: Registrado (Mesa de Partes) → Remitido a Dirección → En revisión (Dirección)
+ * → En trámite (derivado a un área) → Atendido, or Archivado at any point after Dirección receives it.
+ */
+export const MP_STATUS = ['Registrado', 'Remitido a Dirección', 'En revisión', 'En trámite', 'En seguimiento', 'Atendido', 'Archivado']
+/** Statuses Dirección can move an expediente to, once it has been sent there. */
+export const MP_DIRECTION_STATUS = ['En revisión', 'En trámite', 'En seguimiento', 'Atendido', 'Archivado']
+
+/** Where an expediente comes from: received at Mesa de Partes, or issued by Dirección. */
+export const MP_ORIGINS = { mesa: 'Mesa de Partes', direccion: 'Dirección' }
+/** Names Dirección uses for the statuses in «Expedientes documentales». */
+export const MP_DIRECTION_LABEL = { 'Remitido a Dirección': 'Por revisar', 'En trámite': 'En atención' }
+/** Progress shown for each status when no attention has been recorded yet. */
+export const MP_STATUS_PROGRESS = { Registrado: 0, 'Remitido a Dirección': 10, 'En revisión': 20, 'En trámite': 30, 'En seguimiento': 50, Atendido: 100, Archivado: 100 }

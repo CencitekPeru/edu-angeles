@@ -38,6 +38,8 @@ import InstrumentsPage from './pages/documents/Instruments'
 import OrganizationPage from './pages/documents/Organization'
 import ExternalDocsPage from './pages/documents/ExternalDocs'
 import AdminDocsPage from './pages/documents/AdminDocs'
+import MesaPartesPage from './pages/documents/MesaPartes'
+import ExpedientesPage from './pages/documents/Expedientes'
 import GuardianMeetingsPage from './pages/guardians/Meetings'
 import GuardianFinesPage from './pages/guardians/Fines'
 import GuardianLookupPage from './pages/guardians/Lookup'
@@ -149,6 +151,8 @@ function Gate() {
             <Route path="/admin/documentos/organizacion" element={<OrganizationPage />} />
             <Route path="/admin/documentos/externos" element={<ExternalDocsPage />} />
             <Route path="/admin/documentos/administrativos" element={<AdminDocsPage />} />
+            <Route path="/admin/documentos/mesa-partes" element={<MesaPartesPage />} />
+            <Route path="/admin/documentos/expedientes" element={<ExpedientesPage />} />
             {/* Old addresses of the module. */}
             <Route path="/admin/psicologia/citas" element={<Navigate to="/admin/psicologia/seguimiento" replace />} />
             <Route path="/admin/profesores/registrar" element={<Navigate to="/admin/docentes" replace />} />
