@@ -7,7 +7,6 @@ import {
   IdCard,
   Wallet,
   FileStack,
-  Inbox,
   Network,
   BarChart3,
   CalendarClock,
@@ -126,10 +125,8 @@ const adminNav = [
     children: [
       { to: '/admin/documentos/instrumentos', label: '1. Instrumentos de gestión', icon: BookOpen },
       { to: '/admin/documentos/organizacion', label: '2. Organización institucional', icon: Network },
-      { to: '/admin/documentos/externos', label: '3. Documentos de entidades externas', icon: Inbox },
-      { to: '/admin/documentos/administrativos', label: '4. Documentos administrativos', icon: FolderOpen },
-      { to: '/admin/documentos/mesa-partes', label: '5. Mesa de Partes', icon: MailOpen },
-      { to: '/admin/documentos/expedientes', label: '6. Expedientes documentales', icon: FolderInput },
+      { to: '/admin/documentos/mesa-partes', label: '3. Mesa de Partes', icon: MailOpen },
+      { to: '/admin/documentos/expedientes', label: '4. Expedientes documentales', icon: FolderInput },
     ],
   },
   {

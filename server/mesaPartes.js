@@ -3,7 +3,7 @@ import { getPool } from './db.js'
 import { requireAdmin, requireAuth } from './campus.js'
 import { nowLima } from './attendance.js'
 import { discard, removeFile, sendPdf, withFile } from './documents.js'
-import { AREAS, MP_DIRECTION_STATUS, MP_DOC_TYPES, MP_SENDER_TYPES, MP_STATUS_PROGRESS } from '../src/lib/documents.js'
+import { AREAS, MP_DIRECTION_STATUS, MP_SENDER_TYPES, MP_STATUS_PROGRESS } from '../src/lib/documents.js'
 
 /**
  * Mesa de Partes (Gestión Documental): physical documents received at the school are registered here with a
@@ -29,7 +29,7 @@ function bodyOf(req) {
 
 function expedienteInput(body, today) {
   const input = {
-    docType: MP_DOC_TYPES.includes(body.docType) ? body.docType : '',
+    docType: text(body.docType, 40),
     docNumber: text(body.docNumber, 80),
     subject: text(body.subject, 250),
     receivedDate: isDate(body.receivedDate) ? body.receivedDate : '',
@@ -40,7 +40,7 @@ function expedienteInput(body, today) {
     senderType: MP_SENDER_TYPES.includes(body.senderType) ? body.senderType : '',
     description: text(body.description, 500),
   }
-  if (!input.docType) return { error: 'Selecciona el tipo de documento.' }
+  if (input.docType.length < 2) return { error: 'Indica el tipo de documento.' }
   if (!input.receivedDate) return { error: 'Indica la fecha de recepción.' }
   if (input.receivedDate > today) return { error: 'La fecha de recepción no puede ser posterior a hoy.' }
   if (input.subject.length < 5) return { error: 'Escribe el asunto del documento.' }
@@ -248,7 +248,7 @@ export function mesaPartesRouter() {
     const body = bodyOf(req)
     const today = nowLima().date
     const input = {
-      docType: MP_DOC_TYPES.includes(body.docType) ? body.docType : '',
+      docType: text(body.docType, 40),
       docNumber: text(body.docNumber, 80),
       subject: text(body.subject, 250),
       description: text(body.description, 500),
@@ -257,7 +257,7 @@ export function mesaPartesRouter() {
       deadline: isDate(body.deadline) ? body.deadline : null,
       date: isDate(body.date) ? body.date : today,
     }
-    const fail = !input.docType ? 'Selecciona el tipo de documento.'
+    const fail = input.docType.length < 2 ? 'Indica el tipo de documento.'
       : input.subject.length < 5 ? 'Escribe el asunto del documento.'
         : input.recipient.length < 3 ? 'Indica el destinatario del documento.'
           : !input.area ? 'Selecciona el área responsable.'

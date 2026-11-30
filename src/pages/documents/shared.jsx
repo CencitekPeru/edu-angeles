@@ -4,7 +4,9 @@ import { useApp } from '../../context/AppContext'
 import { api, download, getToken } from '../../lib/api'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { MP_DOC_TYPES } from '../../lib/documents'
 import { cn } from '@/lib/utils'
 import { todayLima } from '../attendance/shared'
 
@@ -30,8 +32,8 @@ export { FilterLabel, Select } from '../attendance/shared'
 export const DOCS = {
   instruments: '/admin/documentos/instrumentos',
   organization: '/admin/documentos/organizacion',
-  external: '/admin/documentos/externos',
-  administrative: '/admin/documentos/administrativos',
+  mesa: '/admin/documentos/mesa-partes',
+  expedientes: '/admin/documentos/expedientes',
 }
 
 export const MAX_MB = 50
@@ -273,5 +275,18 @@ export function Details({ rows }) {
         </div>
       ))}
     </dl>
+  )
+}
+
+/** Types offered in the filters: the usual ones plus any other type already registered. */
+export const docTypesOf = (list) => [...new Set([...MP_DOC_TYPES, ...list.map((item) => item.docType)])].filter(Boolean)
+
+/** Document type: any text, with the usual types as suggestions. */
+export function DocTypeInput({ value, onChange }) {
+  return (
+    <>
+      <Input list="mp-doc-types" value={value} onChange={(event) => onChange(event.target.value)} maxLength={40} placeholder="Ej. Solicitud, Oficio, Constancia de estudios…" required />
+      <datalist id="mp-doc-types">{MP_DOC_TYPES.map((type) => <option key={type} value={type} />)}</datalist>
+    </>
   )
 }

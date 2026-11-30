@@ -8,7 +8,7 @@ import { useApp } from '../../context/AppContext'
 import { useCan } from '../../lib/permissions'
 import { api } from '../../lib/api'
 import { exportTablePdf, exportTableXlsx } from '../../lib/exporters'
-import { MP_DOC_TYPES, MP_SENDER_TYPES, MP_STATUS } from '../../lib/documents'
+import { MP_SENDER_TYPES, MP_STATUS } from '../../lib/documents'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils'
 import { PageHeader, Panel, Pill, StatCard, Table } from '../campus/kit'
 import { Donut, todayLima } from '../attendance/shared'
 import {
-  ConfirmDelete, CountedText, Details, Field, FilterLabel, FORM_DIALOG, FormHeader, FormNote, PdfDrop, Select, currentYear, dmy, opts, sendWithFile, useFileActions, useList,
+  ConfirmDelete, CountedText, DocTypeInput, docTypesOf, Details, Field, FilterLabel, FORM_DIALOG, FormHeader, FormNote, PdfDrop, Select, currentYear, dmy, opts, sendWithFile, useFileActions, useList,
 } from './shared'
 
 const fileUrl = (item) => `/api/docs/mesa/${item.id}/file`
@@ -116,7 +116,7 @@ function FilterBar({ state, years, statuses, children }) {
   return (
     <div className="mb-4 grid items-end gap-2.5 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,2fr)_auto]">
       <FilterLabel label="Año"><Select value={filters.year} onChange={(year) => setFilters({ ...filters, year })} options={opts(years, 'Todos')} /></FilterLabel>
-      <FilterLabel label="Tipo de documento"><Select value={filters.type} onChange={(type) => setFilters({ ...filters, type })} options={opts(MP_DOC_TYPES, 'Todos')} /></FilterLabel>
+      <FilterLabel label="Tipo de documento"><Select value={filters.type} onChange={(type) => setFilters({ ...filters, type })} options={opts(docTypesOf(expedientes), 'Todos')} /></FilterLabel>
       {statuses
         ? <FilterLabel label="Estado"><Select value={filters.status} onChange={(status) => setFilters({ ...filters, status })} options={opts(statuses, 'Todos')} /></FilterLabel>
         : children}
@@ -312,7 +312,7 @@ function Reportes({ expedientes, years }) {
   const count = (status) => list.filter((item) => item.status === status).length
 
   const groups = {
-    tipo: { head: 'Tipo de documento', rows: groupBy(list, (item) => item.docType, MP_DOC_TYPES) },
+    tipo: { head: 'Tipo de documento', rows: groupBy(list, (item) => item.docType) },
     remitente: { head: 'Tipo de remitente', rows: groupBy(list, (item) => item.senderType, MP_SENDER_TYPES) },
     estado: { head: 'Estado', rows: groupBy(list, (item) => item.status, MP_STATUS) },
     periodo: { head: 'Mes', rows: groupBy(list, (item) => item.receivedDate.slice(0, 7)).sort((a, b) => a.key.localeCompare(b.key)).map((row) => ({ ...row, label: monthLabel(row.key) })) },
@@ -351,7 +351,7 @@ function Reportes({ expedientes, years }) {
           <FilterLabel label="Año"><Select value={filters.year} onChange={(year) => setFilters({ ...filters, year })} options={opts(years, 'Todos')} /></FilterLabel>
           <FilterLabel label="Desde"><Input type="date" value={filters.from} max={filters.to || undefined} onChange={(event) => setFilters({ ...filters, from: event.target.value })} /></FilterLabel>
           <FilterLabel label="Hasta"><Input type="date" value={filters.to} min={filters.from || undefined} onChange={(event) => setFilters({ ...filters, to: event.target.value })} /></FilterLabel>
-          <FilterLabel label="Tipo de documento"><Select value={filters.type} onChange={(type) => setFilters({ ...filters, type })} options={opts(MP_DOC_TYPES, 'Todos')} /></FilterLabel>
+          <FilterLabel label="Tipo de documento"><Select value={filters.type} onChange={(type) => setFilters({ ...filters, type })} options={opts(docTypesOf(expedientes), 'Todos')} /></FilterLabel>
           <FilterLabel label="Estado"><Select value={filters.status} onChange={(status) => setFilters({ ...filters, status })} options={opts(MP_STATUS, 'Todos')} /></FilterLabel>
           <Button type="button" variant="outline" onClick={clear}><Eraser /> Limpiar</Button>
         </div>
@@ -491,7 +491,7 @@ function ExpedienteForm({ item, onClose, onSaved }) {
         <FormHeader icon={FileText} title={editing ? `Editar expediente ${item.code}` : 'Registrar documento'} text="Ingreso de un documento físico recibido en la institución." />
         <form id="mp-form" className="grid gap-3 lg:grid-cols-2" onSubmit={save}>
           <Step number={1} title="Datos del documento" className="lg:row-span-2">
-            <Field label="Tipo de documento" required className="sm:col-span-2"><Select value={form.docType} onChange={(docType) => set({ docType })} options={opts(MP_DOC_TYPES)} /></Field>
+            <Field label="Tipo de documento" required hint="elige o escribe cualquier tipo" className="sm:col-span-2"><DocTypeInput value={form.docType} onChange={(docType) => set({ docType })} /></Field>
             <Field label="N.° de expediente">
               <span className="flex h-9 items-center gap-2 rounded-md border border-border bg-slate-50 px-3 text-sm font-bold tabular-nums dark:bg-muted/40">
                 {nextCode || '…'} {!editing && <span className="text-[11px] font-normal text-muted-foreground">(automático)</span>}

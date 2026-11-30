@@ -36,8 +36,6 @@ import AttendanceHistory from './pages/attendance/AttendanceHistory'
 import AttendanceReports from './pages/attendance/AttendanceReports'
 import InstrumentsPage from './pages/documents/Instruments'
 import OrganizationPage from './pages/documents/Organization'
-import ExternalDocsPage from './pages/documents/ExternalDocs'
-import AdminDocsPage from './pages/documents/AdminDocs'
 import MesaPartesPage from './pages/documents/MesaPartes'
 import ExpedientesPage from './pages/documents/Expedientes'
 import GuardianMeetingsPage from './pages/guardians/Meetings'
@@ -149,8 +147,9 @@ function Gate() {
             <Route path="/admin/documentos" element={<Navigate to="/admin/documentos/instrumentos" replace />} />
             <Route path="/admin/documentos/instrumentos" element={<InstrumentsPage />} />
             <Route path="/admin/documentos/organizacion" element={<OrganizationPage />} />
-            <Route path="/admin/documentos/externos" element={<ExternalDocsPage />} />
-            <Route path="/admin/documentos/administrativos" element={<AdminDocsPage />} />
+            {/* «Documentos de entidades externas» y «Documentos administrativos» se reemplazaron por Mesa de Partes. */}
+            <Route path="/admin/documentos/externos" element={<Navigate to="/admin/documentos/mesa-partes" replace />} />
+            <Route path="/admin/documentos/administrativos" element={<Navigate to="/admin/documentos/mesa-partes" replace />} />
             <Route path="/admin/documentos/mesa-partes" element={<MesaPartesPage />} />
             <Route path="/admin/documentos/expedientes" element={<ExpedientesPage />} />
             {/* Old addresses of the module. */}

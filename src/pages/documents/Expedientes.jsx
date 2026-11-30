@@ -8,14 +8,14 @@ import { useApp } from '../../context/AppContext'
 import { useCan } from '../../lib/permissions'
 import { api } from '../../lib/api'
 import { exportTablePdf, exportTableXlsx } from '../../lib/exporters'
-import { AREAS, MP_DIRECTION_LABEL, MP_DOC_TYPES, MP_ORIGINS, MP_STATUS } from '../../lib/documents'
+import { AREAS, MP_DIRECTION_LABEL, MP_ORIGINS, MP_STATUS } from '../../lib/documents'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { PageHeader, Panel, Pill, StatCard, Table } from '../campus/kit'
 import { DateChip, todayLima } from '../attendance/shared'
-import { CountedText, Details, Field, FilterLabel, FORM_DIALOG, FormHeader, FormNote, PdfDrop, Select, currentYear, dmy, fileSize, opts, sendWithFile, useFileActions, useList } from './shared'
+import { CountedText, Details, DocTypeInput, docTypesOf, Field, FilterLabel, FORM_DIALOG, FormHeader, FormNote, PdfDrop, Select, currentYear, dmy, fileSize, opts, sendWithFile, useFileActions, useList } from './shared'
 
 const fileUrl = (item) => `/api/docs/mesa/${item.id}/file`
 const CLOSED = ['Atendido', 'Archivado']
@@ -108,7 +108,7 @@ export default function ExpedientesPage() {
         )}>
         <div className="mb-4 grid items-end gap-2.5 sm:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,2fr)_auto]">
           <FilterLabel label="Año escolar"><Select value={filters.year} onChange={(year) => setFilters({ ...filters, year })} options={opts(years, 'Todos')} /></FilterLabel>
-          <FilterLabel label="Tipo de documento"><Select value={filters.type} onChange={(type) => setFilters({ ...filters, type })} options={opts(MP_DOC_TYPES, 'Todos')} /></FilterLabel>
+          <FilterLabel label="Tipo de documento"><Select value={filters.type} onChange={(type) => setFilters({ ...filters, type })} options={opts(docTypesOf(expedientes), 'Todos')} /></FilterLabel>
           <FilterLabel label="Origen">
             <Select value={filters.origin} disabled={tab !== 'todos'} onChange={(origin) => setFilters({ ...filters, origin })}
               options={tab === 'todos' ? [{ value: '', label: 'Todos' }, ...Object.entries(MP_ORIGINS).map(([value, text]) => ({ value, label: text }))] : [{ value: '', label: tab === 'emitidos' ? 'Dirección' : 'Mesa de Partes' }]} />
@@ -434,7 +434,7 @@ function EmitForm({ onClose, onSaved }) {
         <form id="exp-emit" className="grid gap-3 lg:grid-cols-2" onSubmit={save}>
           <section className="grid content-start gap-3 rounded-lg border border-border p-3 sm:grid-cols-2">
             <h3 className="flex items-center gap-2 text-sm font-bold text-primary sm:col-span-2"><Info className="size-4" /> Datos del documento</h3>
-            <Field label="Tipo de documento" required><Select value={form.docType} onChange={(docType) => set({ docType })} options={opts(MP_DOC_TYPES)} /></Field>
+            <Field label="Tipo de documento" required><DocTypeInput value={form.docType} onChange={(docType) => set({ docType })} /></Field>
             <Field label="N.° de expediente">
               <span className="flex h-9 items-center gap-2 rounded-md border border-border bg-slate-50 px-3 text-sm font-bold tabular-nums dark:bg-muted/40">{code || '…'} <span className="text-[11px] font-normal text-muted-foreground">(automático)</span></span>
             </Field>

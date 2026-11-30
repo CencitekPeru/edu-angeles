@@ -34,6 +34,7 @@ export const ADMIN_DOC_STATUS = ['En trámite', 'Atendido', 'Archivado', 'Anulad
 export const AREAS = ['Dirección', 'Subdirección', 'Coordinación CIST', 'Coordinación Académica', 'Coordinación de TOE', 'Secretaría', 'Administración', 'Psicología', 'Biblioteca', 'Otra área']
 
 /* 5. Mesa de Partes: physical documents received at the school, sent to Dirección and derived to an area. */
+/** Usual document types, offered as suggestions: Mesa de Partes can register any other type. */
 export const MP_DOC_TYPES = ['Solicitud', 'Oficio', 'Informe', 'Carta', 'Memorándum', 'Resolución', 'Reclamo', 'Constancia', 'Expediente', 'Otro']
 export const MP_SENDER_TYPES = ['Persona natural', 'Padre de familia', 'Docente', 'Personal administrativo', 'Entidad pública', 'Entidad privada']
 /**
