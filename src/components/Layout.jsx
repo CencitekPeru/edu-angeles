@@ -44,7 +44,6 @@ import {
   MailOpen,
   FolderInput,
   BookMarked,
-  Layers,
 } from 'lucide-react'
 import { SCHOOL } from '../lib/school'
 import schoolLogo from '../assets/logo-colegio.jpg'
@@ -125,15 +124,9 @@ const adminNav = [
     label: 'Gestión Documental',
     icon: FileStack,
     children: [
-      {
-        label: 'Gestión Institucional',
-        icon: Layers,
-        children: [
-          { to: '/admin/documentos/instrumentos', label: 'Instrumentos de Gestión', icon: BookOpen },
-          { to: '/admin/documentos/mallas', label: 'Malla Curricular', icon: BookMarked },
-        ],
-      },
+      { to: '/admin/documentos/instrumentos', label: 'Instrumentos de gestión', icon: BookOpen },
       { to: '/admin/documentos/organizacion', label: 'Organización institucional', icon: Network },
+      { to: '/admin/documentos/mallas', label: 'Mallas curriculares', icon: BookMarked },
       { to: '/admin/documentos/mesa-partes', label: 'Mesa de Partes', icon: MailOpen },
       { to: '/admin/documentos/expedientes', label: 'Expedientes documentales', icon: FolderInput },
     ],
