@@ -123,10 +123,10 @@ const adminNav = [
     label: 'Gestión Documental',
     icon: FileStack,
     children: [
-      { to: '/admin/documentos/instrumentos', label: '1. Instrumentos de gestión', icon: BookOpen },
-      { to: '/admin/documentos/organizacion', label: '2. Organización institucional', icon: Network },
-      { to: '/admin/documentos/mesa-partes', label: '3. Mesa de Partes', icon: MailOpen },
-      { to: '/admin/documentos/expedientes', label: '4. Expedientes documentales', icon: FolderInput },
+      { to: '/admin/documentos/instrumentos', label: 'Instrumentos de gestión', icon: BookOpen },
+      { to: '/admin/documentos/organizacion', label: 'Organización institucional', icon: Network },
+      { to: '/admin/documentos/mesa-partes', label: 'Mesa de Partes', icon: MailOpen },
+      { to: '/admin/documentos/expedientes', label: 'Expedientes documentales', icon: FolderInput },
     ],
   },
   {

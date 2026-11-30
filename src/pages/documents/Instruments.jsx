@@ -59,7 +59,7 @@ export default function InstrumentsPage() {
     <div className="space-y-4">
       <PageHeader
         icon={BookOpen}
-        title="1. Instrumentos de gestión"
+        title="Instrumentos de gestión"
         description="PEI · PCI · PAT · RI | Documentos que orientan la planificación y funcionamiento de la institución."
         actions={(
           <>

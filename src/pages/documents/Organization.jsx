@@ -186,7 +186,7 @@ export default function OrganizationPage() {
     <div className="space-y-4">
       <PageHeader
         icon={Network}
-        title="2. Organización institucional"
+        title="Organización institucional"
         description="Comités · Comisiones · Integrantes | Gestión de la estructura organizativa de la institución educativa."
         actions={(
           <>
