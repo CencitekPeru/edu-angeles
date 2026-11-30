@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Briefcase,
   CalendarDays,
+  Check,
   FileText,
   GraduationCap,
   IdCard,
@@ -10,6 +11,7 @@ import {
   Mail,
   Pencil,
   Phone,
+  Plus,
   Save,
   Search,
   Trash2,
@@ -20,6 +22,8 @@ import {
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useCan } from '../lib/permissions'
+import { api } from '../lib/api'
+import { CURRICULUM_GRADES, CURRICULUM_SECTIONS } from '../lib/documents'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Choice } from '@/components/ui/field'
@@ -31,12 +35,18 @@ import { Filters, PageHeader, Panel, Pill, Table } from './campus/kit'
 const AREAS = [
   'Matemática', 'Comunicación', 'Ciencia y Tecnología', 'Ciencias Sociales', 'Desarrollo Personal, Ciudadanía y Cívica',
   'Personal Social', 'Educación Física', 'Arte y Cultura', 'Inglés', 'Educación para el Trabajo', 'Educación Religiosa',
-  'Educación Primaria (aula)', 'Computación e Informática', 'Tutoría', 'Psicología', 'Otro',
+  'Educación Primaria (aula)', 'Computación e Informática', 'Tutoría', 'Psicología',
 ]
 const TEACHING_LEVELS = ['Primaria', 'Secundaria']
+/** A teacher may teach several courses; they are stored together as «Matemática / Comunicación». */
+const COURSE_SEPARATOR = ' / '
+const coursesOf = (subject) => String(subject || '').split(COURSE_SEPARATOR).map((item) => item.trim()).filter(Boolean)
+/** Stored level: 'Primaria', 'Secundaria' or 'Ambos' (teaches in both). */
+const levelLabel = (level) => (level === 'Ambos' ? 'Primaria y Secundaria' : level || '—')
+const levelsOf = (level) => (level === 'Ambos' ? TEACHING_LEVELS : TEACHING_LEVELS.filter((item) => item === level))
 const CONDITIONS = ['Nombrado', 'Contratado', 'Reasignado', 'Destacado', 'Practicante', 'Otro']
 const GENDERS = ['Femenino', 'Masculino', 'Otro', 'Prefiero no decir']
-const emptyForm = { firstNames: '', lastNames: '', dni: '', birthDate: '', gender: '', phone: '', area: '', otherArea: '', employmentCondition: '', teachingLevel: '', email: '', notes: '' }
+const emptyForm = { firstNames: '', lastNames: '', dni: '', birthDate: '', gender: '', phone: '', courses: [], otherCourse: '', employmentCondition: '', levels: [], assignments: [], email: '', notes: '' }
 
 function Section({ icon: Icon, title, children }) {
   return (
@@ -75,10 +85,83 @@ function IconField({ icon: Icon, as = 'input', options, className, ...props }) {
   )
 }
 
+/** Adds a typed course to the list (ignoring empty text and repeats). */
+function addCourse(courses, text) {
+  const course = String(text || '').replaceAll('/', ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
+  if (!course || courses.some((item) => item.toLowerCase() === course.toLowerCase())) return courses
+  return [...courses, course]
+}
+
+/** Several courses: the usual areas as toggles, plus any other course typed in. */
+function CoursePicker({ courses, other, onChange, onOther }) {
+  const toggle = (course) => onChange(courses.includes(course) ? courses.filter((item) => item !== course) : [...courses, course])
+  const extra = courses.filter((course) => !AREAS.includes(course))
+  const add = () => { onChange(addCourse(courses, other)); onOther('') }
+  return (
+    <div className="grid gap-2 font-normal">
+      <div className="flex flex-wrap gap-1.5">
+        {[...AREAS, ...extra].map((course) => {
+          const on = courses.includes(course)
+          return (
+            <button key={course} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(course)}
+              className={cn('flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors', on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-muted')}>
+              {on && <Check className="size-3.5" />} {course}
+            </button>
+          )
+        })}
+      </div>
+      <div className="flex gap-2">
+        <div className="flex-1"><IconField icon={Layers} value={other} onChange={(e) => onOther(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} placeholder="¿Otro curso? Escríbelo y pulsa Añadir" maxLength={80} /></div>
+        <Button type="button" variant="outline" className="h-10" disabled={!other.trim()} onClick={add}><Plus /> Añadir</Button>
+      </div>
+      <span className="text-xs text-muted-foreground">{courses.length ? `${courses.length} seleccionado(s): ${courses.join(COURSE_SEPARATOR)}` : 'Ningún curso seleccionado.'}</span>
+    </div>
+  )
+}
+
+/**
+ * Grades and sections a teacher is in charge of. The teacher sees the malla curricular of each one;
+ * a teacher with several sections sees all of them.
+ */
+function AssignmentList({ value, levels, onChange }) {
+  const available = levels.length ? levels : TEACHING_LEVELS
+  const update = (index, patch) => onChange(value.map((item, position) => {
+    if (position !== index) return item
+    const next = { ...item, ...patch }
+    if (!CURRICULUM_GRADES[next.level].includes(next.grade)) next.grade = CURRICULUM_GRADES[next.level][0]
+    return next
+  }))
+  const duplicate = (item, index) => value.some((other, position) => position < index && other.level === item.level && other.grade === item.grade && other.section === item.section)
+  const select = 'h-9 rounded-md border border-input bg-card px-2 text-sm font-normal text-foreground'
+  return (
+    <div className="grid gap-2 font-normal">
+      {value.map((item, index) => (
+        <div key={index} className="flex flex-wrap items-center gap-2">
+          <select className={select} value={item.level} aria-label="Nivel" onChange={(e) => update(index, { level: e.target.value })}>
+            {TEACHING_LEVELS.map((level) => <option key={level} value={level} disabled={!available.includes(level)}>{level}</option>)}
+          </select>
+          <select className={select} value={item.grade} aria-label="Grado" onChange={(e) => update(index, { grade: e.target.value })}>
+            {CURRICULUM_GRADES[item.level].map((grade) => <option key={grade} value={grade}>{grade} grado</option>)}
+          </select>
+          <select className={select} value={item.section} aria-label="Sección" onChange={(e) => update(index, { section: e.target.value })}>
+            {CURRICULUM_SECTIONS.map((section) => <option key={section} value={section}>Sección {section}</option>)}
+          </select>
+          <Button type="button" variant="ghost" size="icon-sm" className="text-destructive hover:bg-destructive/10" aria-label="Quitar asignación" onClick={() => onChange(value.filter((_, position) => position !== index))}><Trash2 className="size-4" /></Button>
+          {duplicate(item, index) && <span className="text-xs text-[#8a5a12]">Repetida: se guardará una sola vez.</span>}
+          {!available.includes(item.level) && <span className="text-xs text-destructive">El docente no está marcado en {item.level}.</span>}
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => onChange([...value, { level: available[0], grade: '1°', section: 'A' }])}><Plus /> Añadir grado y sección</Button>
+        <span className="text-xs text-muted-foreground">{value.length ? `${value.length} asignación(es). El docente verá la malla curricular de cada una.` : 'Sin asignaciones: el docente no verá mallas curriculares.'}</span>
+      </div>
+    </div>
+  )
+}
+
 const pick = (placeholder, list) => [{ value: '', label: placeholder }, ...list.map((value) => ({ value, label: value }))]
 
 function teacherToForm(teacher) {
-  const area = AREAS.includes(teacher.subject) ? teacher.subject : (teacher.subject ? 'Otro' : '')
   const [first = '', ...rest] = String(teacher.name || '').split(' ')
   return {
     firstNames: teacher.firstNames || (teacher.lastNames ? '' : (rest.length >= 2 ? `${first} ${rest.slice(0, rest.length - 2).join(' ')}`.trim() : first)),
@@ -87,10 +170,10 @@ function teacherToForm(teacher) {
     birthDate: teacher.birthDate || '',
     gender: teacher.gender || '',
     phone: teacher.phone || '',
-    area,
-    otherArea: area === 'Otro' ? teacher.subject || '' : '',
+    courses: coursesOf(teacher.subject),
+    otherCourse: '',
     employmentCondition: teacher.employmentCondition || '',
-    teachingLevel: teacher.teachingLevel || '',
+    levels: levelsOf(teacher.teachingLevel),
     email: teacher.email || '',
     notes: teacher.notes || '',
   }
@@ -111,16 +194,23 @@ export default function TeacherRegistration() {
   const [deactivating, setDeactivating] = useState(false)
 
   const [filters, setFilters] = useState({ q: '', area: '', level: '', condition: '', status: '' })
+  // Grades and sections each teacher has this school year (they decide which mallas curriculares the teacher sees).
+  const schoolYear = new Date().getFullYear()
+  const [assignments, setAssignments] = useState([])
+  const loadAssignments = () => api(`/api/users/assignments?year=${schoolYear}`).then((result) => { if (result.ok) setAssignments(result.assignments) })
+  useEffect(() => { loadAssignments() }, [])
+  const assignmentsOf = (teacherId) => assignments.filter((item) => item.teacherId === teacherId)
 
   const teachers = users
     .filter((user) => user.role === 'teacher')
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))
-  const areaOptions = [...new Set(teachers.map((teacher) => teacher.subject).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
+  const areaOptions = [...new Set(teachers.flatMap((teacher) => coursesOf(teacher.subject)))].sort((a, b) => a.localeCompare(b, 'es'))
   const term = filters.q.trim().toLowerCase()
   const visibleTeachers = teachers.filter((teacher) => {
     if (term && ![teacher.name, teacher.firstNames, teacher.lastNames, teacher.dni, teacher.email].some((value) => String(value || '').toLowerCase().includes(term))) return false
-    if (filters.area && teacher.subject !== filters.area) return false
-    if (filters.level && teacher.teachingLevel !== filters.level) return false
+    if (filters.area && !coursesOf(teacher.subject).includes(filters.area)) return false
+    // A teacher of both levels appears under Primaria and under Secundaria.
+    if (filters.level && !levelsOf(teacher.teachingLevel).includes(filters.level)) return false
     if (filters.condition && teacher.employmentCondition !== filters.condition) return false
     if (filters.status === 'Habilitado' && !teacher.active) return false
     if (filters.status === 'Inactivo' && teacher.active) return false
@@ -138,19 +228,23 @@ export default function TeacherRegistration() {
 
   function editTeacher(teacher) {
     setEditing(teacher)
-    setForm(teacherToForm(teacher))
+    setForm({ ...teacherToForm(teacher), assignments: assignmentsOf(teacher.id).map(({ level, grade, section }) => ({ level, grade, section })) })
     setError('')
     setOpen(true)
   }
 
   async function save(event) {
     event.preventDefault()
-    const subject = form.area === 'Otro' ? form.otherArea.trim() : form.area
+    const courses = addCourse(form.courses, form.otherCourse)
+    const subject = courses.join(COURSE_SEPARATOR)
     if (!form.firstNames.trim() || !form.lastNames.trim()) return setError('Escribe los nombres y apellidos del docente.')
     if (!/^\d{8}$/.test(form.dni)) return setError('El DNI debe tener exactamente 8 dígitos.')
-    if (!subject || subject.length < 3) return setError('Selecciona el área o especialidad.')
-    if (!form.teachingLevel) return setError('Selecciona el nivel: Primaria o Secundaria.')
+    if (!courses.length) return setError('Selecciona al menos un área o curso.')
+    if (subject.length > 255) return setError('Son demasiados cursos: el total admite hasta 255 caracteres.')
+    if (!form.levels.length) return setError('Selecciona el nivel: Primaria, Secundaria o ambos.')
     if (!form.employmentCondition) return setError('Selecciona la condición laboral.')
+    const outside = form.assignments.find((item) => !form.levels.includes(item.level))
+    if (outside) return setError(`Hay una asignación de ${outside.level}, pero el docente no está marcado en ese nivel.`)
     setSaving(true)
     setError('')
     const payload = {
@@ -162,13 +256,20 @@ export default function TeacherRegistration() {
       phone: form.phone,
       subject,
       employmentCondition: form.employmentCondition,
-      teachingLevel: form.teachingLevel,
+      teachingLevel: form.levels.length === 2 ? 'Ambos' : form.levels[0],
       email: form.email.trim(),
       notes: form.notes,
     }
     const result = editing ? await updateTeacher(editing.id, payload) : await addTeacher(payload)
+    if (!result.ok) { setSaving(false); return setError(result.error || 'No se pudo guardar al docente.') }
+    const teacherId = editing ? editing.id : (result.teacher || result.user).id
+    const saved = await api(`/api/users/${teacherId}/assignments`, { method: 'PUT', body: { year: schoolYear, assignments: form.assignments } })
     setSaving(false)
-    if (!result.ok) return setError(result.error || 'No se pudo guardar al docente.')
+    loadAssignments()
+    if (!saved.ok) {
+      if (!editing) setEditing(result.teacher || result.user)
+      return setError(`Se guardaron los datos del docente, pero no sus grados y secciones: ${saved.error || 'inténtalo de nuevo.'}`)
+    }
     toast(editing ? `Datos de ${result.user.name} actualizados.` : `Docente ${(result.teacher || result.user).name} registrado. Ingresará con su correo y su DNI.`)
     setForm(emptyForm)
     setEditing(null)
@@ -232,8 +333,21 @@ export default function TeacherRegistration() {
               </span>
             ) },
             { key: 'dni', label: 'DNI', render: (teacher) => teacher.dni || '—' },
-            { key: 'subject', label: 'Área / Especialidad' },
-            { key: 'teachingLevel', label: 'Nivel', render: (teacher) => teacher.teachingLevel || '—' },
+            { key: 'subject', label: 'Áreas / Cursos', render: (teacher) => (
+              <span className="flex max-w-64 flex-wrap gap-1">
+                {coursesOf(teacher.subject).map((course) => <span key={course} className="rounded-md border border-border bg-slate-50 px-1.5 py-0.5 text-xs dark:bg-muted">{course}</span>)}
+              </span>
+            ) },
+            { key: 'teachingLevel', label: 'Nivel', render: (teacher) => <span className="whitespace-nowrap">{levelLabel(teacher.teachingLevel)}</span> },
+            { key: 'assignments', label: `Grados y secciones ${schoolYear}`, render: (teacher) => {
+              const list = assignmentsOf(teacher.id)
+              if (!list.length) return <span className="text-xs text-muted-foreground">Sin asignar</span>
+              return (
+                <span className="flex max-w-56 flex-wrap gap-1">
+                  {list.map((item) => <span key={item.id} className="rounded-md border border-border bg-slate-50 px-1.5 py-0.5 text-xs tabular-nums dark:bg-muted" title={item.level}>{item.grade} {item.section} · {item.level.slice(0, 3)}.</span>)}
+                </span>
+              )
+            } },
             { key: 'employmentCondition', label: 'Condición laboral', render: (teacher) => teacher.employmentCondition || '—' },
             { key: 'phone', label: 'Teléfono', render: (teacher) => teacher.phone || '—' },
             { key: 'requests', label: 'Solicitudes', render: (teacher) => <span className="text-xs font-semibold">{requests.filter((request) => request.teacherId === teacher.id).length}</span> },
@@ -280,13 +394,31 @@ export default function TeacherRegistration() {
             </Section>
 
             <Section icon={GraduationCap} title="Información profesional">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <F label="Área / Especialidad" required>
-                  <IconField icon={Layers} as="select" value={form.area} onChange={(e) => set({ area: e.target.value })} options={pick('Seleccione el área o especialidad', AREAS)} />
-                  {form.area === 'Otro' && <IconField icon={Layers} value={form.otherArea} onChange={(e) => set({ otherArea: e.target.value })} placeholder="Especifique el área" maxLength={120} />}
+              <div className="grid gap-4">
+                <F label="Áreas / Cursos que dicta (puede elegir varios)" required>
+                  <CoursePicker courses={form.courses} other={form.otherCourse} onChange={(courses) => set({ courses })} onOther={(otherCourse) => set({ otherCourse })} />
                 </F>
-                <F label="Nivel" required><IconField icon={GraduationCap} as="select" value={form.teachingLevel} onChange={(e) => set({ teachingLevel: e.target.value })} options={pick('Seleccione el nivel', TEACHING_LEVELS)} /></F>
-                <F label="Condición laboral" required><IconField icon={Briefcase} as="select" value={form.employmentCondition} onChange={(e) => set({ employmentCondition: e.target.value })} options={pick('Seleccione la condición', CONDITIONS)} /></F>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <F label="Nivel en el que enseña" required>
+                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Nivel en el que enseña">
+                      {TEACHING_LEVELS.map((level) => {
+                        const on = form.levels.includes(level)
+                        return (
+                          <button key={level} type="button" role="checkbox" aria-checked={on}
+                            onClick={() => set({ levels: on ? form.levels.filter((item) => item !== level) : TEACHING_LEVELS.filter((item) => item === level || form.levels.includes(item)) })}
+                            className={cn('flex h-10 items-center justify-center gap-2 rounded-md border text-sm font-semibold transition-colors', on ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-card text-foreground hover:bg-muted')}>
+                            {on && <Check className="size-4" />} {level}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <span className="text-xs font-normal text-muted-foreground">{form.levels.length === 2 ? 'Enseña en ambos niveles: podrá usar las salas de Primaria y de Secundaria.' : 'Marca los dos si enseña en ambos niveles.'}</span>
+                  </F>
+                  <F label="Condición laboral" required><IconField icon={Briefcase} as="select" value={form.employmentCondition} onChange={(e) => set({ employmentCondition: e.target.value })} options={pick('Seleccione la condición', CONDITIONS)} /></F>
+                </div>
+                <F label={`Grados y secciones a cargo (${schoolYear})`}>
+                  <AssignmentList value={form.assignments} levels={form.levels} onChange={(list) => set({ assignments: list })} />
+                </F>
               </div>
             </Section>
 

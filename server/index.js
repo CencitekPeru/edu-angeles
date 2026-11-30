@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { GRADES, SECTIONS, conflictingRequests, validateRequest } from '../src/lib/reservations.js'
 import { formatLongDate, isPastEnd, parseISODate, rangesOverlap, toMinutes, todayISO } from '../src/lib/time.js'
 import { config } from './config.js'
-import { campusRouter, ensureCampus, teacherLevel } from './campus.js'
+import { campusRouter, ensureCampus, levelsFor, teacherLevel } from './campus.js'
 import { adminRouter } from './admin.js'
 import { ensurePsychology, psychologyRouter } from './psychology.js'
 import { assetsRouter, ensureAssets } from './assets.js'
@@ -18,6 +18,7 @@ import { documentsRouter, ensureDocuments } from './documents.js'
 import { ensureGuardianMeetings, guardianMeetingsRouter } from './guardianMeetings.js'
 import { classAttendanceRouter, ensureClassAttendance } from './classAttendance.js'
 import { ensureMesaPartes, mesaPartesRouter } from './mesaPartes.js'
+import { ensureMallas, mallasRouter } from './mallas.js'
 import { initDb, mapNotification, mapRequest, mapUser, pool, resetAndSeed } from './db.js'
 import { EDITABLE_ROLES, permissionDiff, roleOriginal, customRoleList, isCustomRole, parseRoles, setCustomRoles, actionForRequest, apiAccessError, can, canSee, moduleForApi, parsePermissions, rolePermissions, setRolePermissions } from '../src/lib/accessModel.js'
 
@@ -62,6 +63,7 @@ app.use(documentsRouter())
 app.use(guardianMeetingsRouter())
 app.use(classAttendanceRouter())
 app.use(mesaPartesRouter())
+app.use(mallasRouter())
 app.use(adminRouter({
   // An imported dump may predate newer tables and columns: bring it up to the current structure.
   afterImport: async () => {
@@ -75,6 +77,7 @@ app.use(adminRouter({
     await ensureGuardianMeetings()
     await ensureClassAttendance()
     await ensureMesaPartes()
+    await ensureMallas()
     await ensureRoles()
   },
 }))
@@ -194,12 +197,12 @@ app.post('/api/requests', requireAuth, wrap(async (req, res) => {
     await connection.beginTransaction()
     const roomId = await resolveRoomId(input.roomId)
     input.roomId = roomId
-    const level = await teacherLevel(req.user.id)
-    if (level) {
+    const levels = levelsFor(await teacherLevel(req.user.id))
+    if (levels) {
       const [[room]] = await connection.query('SELECT level FROM rooms WHERE id = ?', [roomId])
-      if (room?.level !== level) {
+      if (!levels.includes(room?.level)) {
         await connection.rollback()
-        return res.status(403).json({ ok: false, error: `Solo puedes reservar salas de ${level}.` })
+        return res.status(403).json({ ok: false, error: `Solo puedes reservar salas de ${levels.join(' y ')}.` })
       }
     }
     const [locked] = await connection.query(
@@ -380,7 +383,8 @@ app.post('/api/requests/:id/decide', requireAuth, requireAdmin, wrap(async (req,
 const USER_PROFILE_COLUMNS = "first_names, last_names, DATE_FORMAT(birth_date, '%Y-%m-%d') AS birth_date, gender, phone, employment_condition, teaching_level, notes, DATE_FORMAT(created_at, '%Y-%m-%d') AS created_on"
 
 const GENDERS = ['Femenino', 'Masculino', 'Otro', 'Prefiero no decir']
-const TEACHING_LEVELS = ['Primaria', 'Secundaria']
+/** 'Ambos' = teaches in Primaria and Secundaria. */
+const TEACHING_LEVELS = ['Primaria', 'Secundaria', 'Ambos']
 const CONDITIONS = ['Nombrado', 'Contratado', 'Reasignado', 'Destacado', 'Practicante', 'Otro']
 
 /** Optional profile data; full name is rebuilt from first and last names when both are given. */
@@ -423,6 +427,7 @@ app.post('/api/users', requireAuth, requireAdmin, wrap(async (req, res) => {
   if (name.length < 5) return res.status(400).json({ ok: false, error: 'Escribe nombre y apellido.' })
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ ok: false, error: 'El correo no es válido.' })
   if (role === 'teacher' && subject.length < 3) return res.status(400).json({ ok: false, error: 'Indica el área o asignatura.' })
+  if (subject.length > 255) return res.status(400).json({ ok: false, error: 'Las áreas o cursos admiten hasta 255 caracteres en total.' })
   if (!/^\d{8}$/.test(dni)) return res.status(400).json({ ok: false, error: 'El DNI debe tener exactamente 8 dígitos.' })
   const [dup] = await pool.query('SELECT id, email, dni FROM users WHERE email = ? OR dni = ?', [email, dni])
   if (dup.some((item) => item.email === email)) return res.status(409).json({ ok: false, error: 'Ese correo ya está registrado.' })
@@ -469,6 +474,7 @@ app.patch('/api/users/:id', requireAuth, requireAdmin, wrap(async (req, res) => 
       return res.status(400).json({ ok: false, error: 'No puedes quitarte el rol de coordinación a ti mismo.' })
     }
   }
+  if (subject.length > 255) return res.status(400).json({ ok: false, error: 'Las áreas o cursos admiten hasta 255 caracteres en total.' })
   if (target.role === 'teacher' && subject.length < 3) {
     return res.status(400).json({ ok: false, error: 'Indica el área o asignatura.' })
   }
@@ -621,6 +627,7 @@ app.delete('/api/users/:id', requireAuth, requireAdmin, wrap(async (req, res) =>
     await connection.query('UPDATE equipment SET responsible_id = NULL WHERE responsible_id = ?', [req.params.id])
     await connection.query('UPDATE maintenance SET responsible_id = NULL WHERE responsible_id = ?', [req.params.id])
     await connection.query('UPDATE incidents SET assignee_id = NULL WHERE assignee_id = ?', [req.params.id])
+    await connection.query('DELETE FROM teacher_assignments WHERE teacher_id = ?', [req.params.id])
     await connection.query('DELETE FROM users WHERE id = ?', [req.params.id])
     await connection.commit()
   } catch (error) {
@@ -661,6 +668,7 @@ if (process.env.NODE_ENV !== 'production') {
     await ensureGuardianMeetings()
     await ensureClassAttendance()
     await ensureMesaPartes()
+    await ensureMallas()
     await ensureRoles()
     res.json({ ok: true })
   }))
@@ -711,6 +719,7 @@ initDb()
     await ensureGuardianMeetings()
     await ensureClassAttendance()
     await ensureMesaPartes()
+    await ensureMallas()
     await ensureRoles()
     app.listen(config.port, '0.0.0.0', () => {
       console.log(`API de Nodo escuchando en el puerto ${config.port}`)

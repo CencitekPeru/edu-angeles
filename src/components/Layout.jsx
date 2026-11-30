@@ -43,6 +43,7 @@ import {
   X,
   MailOpen,
   FolderInput,
+  BookMarked,
 } from 'lucide-react'
 import { SCHOOL } from '../lib/school'
 import schoolLogo from '../assets/logo-colegio.jpg'
@@ -125,6 +126,7 @@ const adminNav = [
     children: [
       { to: '/admin/documentos/instrumentos', label: 'Instrumentos de gestión', icon: BookOpen },
       { to: '/admin/documentos/organizacion', label: 'Organización institucional', icon: Network },
+      { to: '/admin/documentos/mallas', label: 'Mallas curriculares', icon: BookMarked },
       { to: '/admin/documentos/mesa-partes', label: 'Mesa de Partes', icon: MailOpen },
       { to: '/admin/documentos/expedientes', label: 'Expedientes documentales', icon: FolderInput },
     ],
@@ -160,6 +162,7 @@ const teacherNav = [
       { to: '/panel/calendario', label: 'Calendario', icon: CalendarDays },
     ],
   },
+  { to: '/panel/mallas', label: 'Mallas curriculares', icon: BookMarked },
 ]
 
 /** Keeps only what the user's role may open; groups (at any depth) left empty disappear. */

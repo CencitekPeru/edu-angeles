@@ -51,3 +51,11 @@ export const MP_ORIGINS = { mesa: 'Mesa de Partes', direccion: 'Dirección' }
 export const MP_DIRECTION_LABEL = { 'Remitido a Dirección': 'Por revisar', 'En trámite': 'En atención' }
 /** Progress shown for each status when no attention has been recorded yet. */
 export const MP_STATUS_PROGRESS = { Registrado: 0, 'Remitido a Dirección': 10, 'En revisión': 20, 'En trámite': 30, 'En seguimiento': 50, Atendido: 100, Archivado: 100 }
+
+/* Mallas curriculares: one PDF per level, grade and section and school year, with its version history. */
+export const CURRICULUM_LEVELS = ['Primaria', 'Secundaria']
+export const CURRICULUM_GRADES = { Primaria: ['1°', '2°', '3°', '4°', '5°', '6°'], Secundaria: ['1°', '2°', '3°', '4°', '5°'] }
+export const CURRICULUM_SECTIONS = ['A', 'B', 'C', 'D', 'E', 'Única']
+export const CURRICULUM_STATUS = ['Activo', 'Inactivo']
+/** «Malla Curricular – 1.° A (Primaria)». */
+export const mallaTitle = ({ level, grade, section }) => `Malla Curricular – ${String(grade).replace('°', '.°')} ${section} (${level})`

@@ -79,6 +79,11 @@ export async function initDb() {
     const [existing] = await pool.query('SHOW COLUMNS FROM users LIKE ?', [name])
     if (!existing.length) await pool.query(`ALTER TABLE users ADD COLUMN ${name} ${type}`)
   }
+  // A teacher may teach several courses (stored as «Matemática / Comunicación»).
+  const [subjectColumn] = await pool.query("SHOW COLUMNS FROM users LIKE 'subject'")
+  if (subjectColumn[0] && /^varchar\((\d+)\)/i.test(subjectColumn[0].Type) && Number(/\d+/.exec(subjectColumn[0].Type)[0]) < 255) {
+    await pool.query('ALTER TABLE users MODIFY subject VARCHAR(255) NOT NULL')
+  }
   // Room for several created roles in the additional roles list.
   const [extraColumn] = await pool.query("SHOW COLUMNS FROM users LIKE 'extra_roles'")
   if (/varchar\(120\)/i.test(String(extraColumn[0]?.Type))) await pool.query('ALTER TABLE users MODIFY extra_roles VARCHAR(500) NULL')

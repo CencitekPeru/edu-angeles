@@ -63,7 +63,9 @@ export default function CalendarPage() {
   const [creatingDate, setCreatingDate] = useState(null)
 
   // Rooms of the chosen level (Primaria / Secundaria); all rooms when no level is chosen.
-  const levelRooms = admin && level ? rooms.filter((room) => room.level === level) : rooms
+  // Coordinación and teachers of both levels choose the level; other teachers only get their level's rooms.
+  const choosesLevel = admin || user.teachingLevel === 'Ambos'
+  const levelRooms = choosesLevel && level ? rooms.filter((room) => room.level === level) : rooms
   const levelRoomIds = new Set(levelRooms.map((room) => String(room.id)))
   const activeRoom = levelRoomIds.has(String(roomId)) ? String(roomId) : String(levelRooms[0]?.id || '')
   const anchorDate = parseISODate(anchor)
@@ -164,7 +166,7 @@ export default function CalendarPage() {
 
       <div className="grid items-end gap-3 rounded-xl border border-border bg-card p-4 shadow-sm sm:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,2fr)]">
         {/* Teachers never choose a level: the server only sends them the rooms of their own level. */}
-        {admin ? (
+        {choosesLevel ? (
           <FilterLabel label="Nivel"><Select value={level} onChange={setLevel} options={[allOption(), ...['Primaria', 'Secundaria'].map((value) => ({ value, label: value }))]} /></FilterLabel>
         ) : user.teachingLevel ? (
           <FilterLabel label="Nivel"><Select value={user.teachingLevel} onChange={() => {}} disabled options={[{ value: user.teachingLevel, label: user.teachingLevel }]} /></FilterLabel>

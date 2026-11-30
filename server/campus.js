@@ -63,10 +63,16 @@ const wrap = (handler) => (req, res, next) => Promise.resolve(handler(req, res, 
 /** Levels a computer room can belong to. */
 const ROOM_LEVELS = ['Primaria', 'Secundaria']
 
-/** Teaching level (Primaria / Secundaria) of a user, or '' when none is assigned. */
+/** Teaching level of a user: 'Primaria', 'Secundaria', 'Ambos' (teaches in both), or '' when none is assigned. */
 export async function teacherLevel(userId) {
   const [rows] = await getPool().query('SELECT teaching_level FROM users WHERE id = ?', [userId])
   return rows[0]?.teaching_level || ''
+}
+
+/** Room levels a teacher may use: both for 'Ambos', the teacher's own otherwise; null = no restriction. */
+export function levelsFor(level) {
+  if (level === 'Ambos') return ROOM_LEVELS
+  return ROOM_LEVELS.includes(level) ? [level] : null
 }
 
 async function renameCatalogItem(req, res, { table, where = '', label, notFound, duplicate, cascade = [], extra = {} }) {
@@ -110,9 +116,9 @@ export function campusRouter() {
 
   router.get('/api/rooms', requireAuth, wrap(async (req, res) => {
     // A teacher assigned to a level only sees the computer rooms of that level.
-    const level = req.user.role === 'teacher' ? await teacherLevel(req.user.id) : ''
-    const [rows] = level
-      ? await getPool().query('SELECT id, name, level FROM rooms WHERE is_computer_room = 1 AND level = ? ORDER BY name', [level])
+    const levels = req.user.role === 'teacher' ? levelsFor(await teacherLevel(req.user.id)) : null
+    const [rows] = levels
+      ? await getPool().query('SELECT id, name, level FROM rooms WHERE is_computer_room = 1 AND level IN (?) ORDER BY name', [levels])
       : await getPool().query('SELECT id, name, level FROM rooms WHERE is_computer_room = 1 ORDER BY name')
     res.json({ ok: true, rooms: rows })
   }))

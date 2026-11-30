@@ -38,6 +38,8 @@ import InstrumentsPage from './pages/documents/Instruments'
 import OrganizationPage from './pages/documents/Organization'
 import MesaPartesPage from './pages/documents/MesaPartes'
 import ExpedientesPage from './pages/documents/Expedientes'
+import MallasPage from './pages/documents/Mallas'
+import MyMallas from './pages/MyMallas'
 import GuardianMeetingsPage from './pages/guardians/Meetings'
 import GuardianFinesPage from './pages/guardians/Fines'
 import GuardianLookupPage from './pages/guardians/Lookup'
@@ -100,6 +102,7 @@ function Gate() {
             <Route path="/panel/nueva" element={<NewRequestRoute />} />
             <Route path="/panel/solicitudes" element={<MyRequests />} />
             <Route path="/panel/calendario" element={<CalendarPage />} />
+            <Route path="/panel/mallas" element={<MyMallas />} />
           </Route>
           <Route element={<RequireAuth role="staff" />}>
             <Route path="/admin" element={<Dashboard />} />
@@ -152,6 +155,7 @@ function Gate() {
             <Route path="/admin/documentos/administrativos" element={<Navigate to="/admin/documentos/mesa-partes" replace />} />
             <Route path="/admin/documentos/mesa-partes" element={<MesaPartesPage />} />
             <Route path="/admin/documentos/expedientes" element={<ExpedientesPage />} />
+            <Route path="/admin/documentos/mallas" element={<MallasPage />} />
             {/* Old addresses of the module. */}
             <Route path="/admin/psicologia/citas" element={<Navigate to="/admin/psicologia/seguimiento" replace />} />
             <Route path="/admin/profesores/registrar" element={<Navigate to="/admin/docentes" replace />} />

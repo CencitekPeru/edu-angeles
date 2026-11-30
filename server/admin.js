@@ -213,10 +213,10 @@ export const CLEAN_GROUPS = {
   padres: { label: 'Reuniones de padres, asistencia y multas', tables: ['guardian_fines', 'guardian_meeting_attendance', 'guardian_meetings'], requires: [] },
   estudiantes: { label: 'Estudiantes y apoderados', tables: ['guardian_students', 'guardians', 'students'], requires: ['asistencia', 'psicologia', 'padres'] },
   actividades: { label: 'Gestión de actividades (actividades, tareas, recursos, informes y comisiones)', tables: ['activity_reports', 'activity_resources', 'activity_tasks', 'activities', 'commissions'], requires: [] },
-  documental: { label: 'Gestión documental (instrumentos, organización, documentos y Mesa de Partes; los PDF quedan en el servidor)', tables: ['doc_tracking', 'doc_records', 'doc_organizations', 'mp_movements', 'mp_expedientes'], requires: [] },
+  documental: { label: 'Gestión documental (instrumentos, organización, documentos, Mesa de Partes y mallas curriculares; los PDF quedan en el servidor)', tables: ['doc_tracking', 'doc_records', 'doc_organizations', 'mp_movements', 'mp_expedientes', 'curriculum_malla_versions', 'curriculum_mallas'], requires: [] },
   notificaciones: { label: 'Notificaciones e historial de reportes', tables: ['notifications', 'report_logs'], requires: [] },
   catalogos: { label: 'Catálogos (categorías, ambientes, salas y códigos patrimoniales)', tables: ['categories', 'places', 'patrimonial_codes', 'rooms'], requires: ['inventario', 'reservas'] },
-  usuarios: { label: 'Usuarios (se conserva tu cuenta)', tables: [], requires: ['reservas'] },
+  usuarios: { label: 'Usuarios (se conserva tu cuenta)', tables: ['teacher_assignments'], requires: ['reservas'] },
 }
 
 /** Deletion order: children before parents, so foreign keys stay valid at every step. */

@@ -73,6 +73,7 @@ export const VIEWS = [
   { key: 'psicologia.reportes', module: 'psicologia', label: 'Reportes de psicología', paths: ['/admin/psicologia/reportes'] },
   { key: 'documentos.instrumentos', module: 'documentos', label: 'Instrumentos de gestión', paths: ['/admin/documentos/instrumentos'] },
   { key: 'documentos.organizacion', module: 'documentos', label: 'Organización institucional', paths: ['/admin/documentos/organizacion'] },
+  { key: 'documentos.mallas', module: 'documentos', label: 'Mallas curriculares', paths: ['/admin/documentos/mallas'] },
   { key: 'documentos.mesa', module: 'documentos', label: 'Mesa de Partes', paths: ['/admin/documentos/mesa-partes'] },
   { key: 'documentos.expedientes', module: 'documentos', label: 'Expedientes documentales (Dirección)', paths: ['/admin/documentos/expedientes'] },
   { key: 'reservas.solicitudes', module: 'reservas', label: 'Solicitudes', paths: ['/admin/solicitudes'] },
