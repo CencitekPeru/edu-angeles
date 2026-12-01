@@ -111,12 +111,12 @@ function SearchBox({ value, onChange }) {
   )
 }
 
-function FilterBar({ state, years, statuses, children }) {
+function FilterBar({ state, years, types, statuses, children }) {
   const { filters, setFilters, clear } = state
   return (
     <div className="mb-4 grid items-end gap-2.5 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,2fr)_auto]">
       <FilterLabel label="Año"><Select value={filters.year} onChange={(year) => setFilters({ ...filters, year })} options={opts(years, 'Todos')} /></FilterLabel>
-      <FilterLabel label="Tipo de documento"><Select value={filters.type} onChange={(type) => setFilters({ ...filters, type })} options={opts(docTypesOf(expedientes), 'Todos')} /></FilterLabel>
+      <FilterLabel label="Tipo de documento"><Select value={filters.type} onChange={(type) => setFilters({ ...filters, type })} options={opts(types, 'Todos')} /></FilterLabel>
       {statuses
         ? <FilterLabel label="Estado"><Select value={filters.status} onChange={(status) => setFilters({ ...filters, status })} options={opts(statuses, 'Todos')} /></FilterLabel>
         : children}
@@ -147,7 +147,7 @@ function Bandeja({ expedientes, loading, years, canEdit, today, files, onView, o
       <Panel title={`Bandeja de registros (${visible.length})`} icon={ListChecks}
         action={canEdit && <Button type="button" onClick={onNew}><Plus /> Registrar documento</Button>}>
         <p className="mb-3 text-sm text-muted-foreground">Documentos registrados en Mesa de Partes, pendientes de remisión a Dirección.</p>
-        <FilterBar state={state} years={years}>
+        <FilterBar state={state} years={years} types={docTypesOf(expedientes)}>
           <FilterLabel label="Estado"><Select value="Registrado" onChange={() => {}} disabled options={[{ value: 'Registrado', label: 'Registrado' }]} /></FilterLabel>
         </FilterBar>
         <Table
@@ -252,7 +252,7 @@ function Seguimiento({ expedientes, loading, years, files, onView }) {
           </span>
         )}>
         <p className="mb-3 text-sm text-muted-foreground">Estado y recorrido de los expedientes registrados en Mesa de Partes.</p>
-        <FilterBar state={state} years={years} statuses={MP_STATUS} />
+        <FilterBar state={state} years={years} types={docTypesOf(expedientes)} statuses={MP_STATUS} />
         <Table
           rows={visible}
           empty={loading ? 'Cargando…' : 'No hay expedientes con estos filtros.'}
