@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
+  FileDown,
+  FileSpreadsheet,
+  FileUp,
   ArrowRight,
   Box,
   Cable,
@@ -30,6 +33,7 @@ import {
 } from 'lucide-react'
 import { api, upload } from '../../lib/api'
 import { useApp } from '../../context/AppContext'
+import { ImportInventoryDialog, downloadInventoryTemplate } from './InventoryImport'
 import { roleLabel } from '../../lib/permissions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -145,8 +149,23 @@ function SuggestInput({ id, options, ...props }) {
 
 const opts = (list, placeholder = 'Seleccione') => [{ value: '', label: placeholder }, ...list.map((value) => ({ value, label: value }))]
 
-export function EquipmentForm({ row, categories, places, users, onClose, onSaved }) {
+export function EquipmentForm({ row, categories, places, users, onClose, onSaved, onImported }) {
   const { toast } = useApp()
+  // Bulk registration from Excel, offered next to the image while registering a new item.
+  const [importing, setImporting] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  async function downloadTemplate() {
+    setDownloading(true)
+    try {
+      await downloadInventoryTemplate({ categories, places, users })
+      toast('Formato descargado. Complétalo y usa «Importar Excel».')
+    } catch (error) {
+      console.error(error)
+      toast('No se pudo generar el formato.', 'bad')
+    } finally {
+      setDownloading(false)
+    }
+  }
   const editing = Boolean(row?.id)
   const [form, setForm] = useState(() => (row ? equipmentToForm(row) : emptyEquipment()))
   const [tab, setTab] = useState('general')
@@ -275,6 +294,7 @@ export function EquipmentForm({ row, categories, places, users, onClose, onSaved
   const hasSaved = savedPhotos.length > 0 && !pendingImage
 
   return (
+    <>
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogContent showCloseButton={false} className="flex max-h-[94vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl">
         {/* Header */}
@@ -358,6 +378,7 @@ export function EquipmentForm({ row, categories, places, users, onClose, onSaved
                 </div>
               </div>
 
+              <div className="grid h-fit gap-4">
               <Section icon={ImageIcon} title="Imagen del bien" className="h-fit">
                 <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border border-border bg-slate-50 dark:bg-muted">
                   {imageSrc ? <img src={imageSrc} alt="Imagen del bien" className="size-full object-contain" /> : <Camera className="size-10 text-muted-foreground/50" />}
@@ -390,6 +411,16 @@ export function EquipmentForm({ row, categories, places, users, onClose, onSaved
                 {photoUrl && <p className="mt-1.5 truncate text-xs text-muted-foreground" title={photoUrl}>Enlace: {photoUrl}</p>}
                 <p className="mt-2 text-center text-xs text-muted-foreground">Archivo: JPG o PNG, máx. 5 MB. Enlace: dirección directa de una imagen pública.{hasSaved ? ' Quita la imagen actual para reemplazarla.' : ''}</p>
               </Section>
+              {!row && onImported && (
+                <Section icon={FileSpreadsheet} title="Registro masivo (Excel)" className="h-fit">
+                  <p className="mb-3 text-xs text-muted-foreground">¿Vas a registrar varios bienes? Descarga el formato, complétalo e impórtalo.</p>
+                  <div className="grid gap-2">
+                    <Button type="button" variant="outline" disabled={downloading} onClick={downloadTemplate}><FileDown /> {downloading ? 'Preparando…' : 'Descargar formato'}</Button>
+                    <Button type="button" variant="outline" onClick={() => setImporting(true)}><FileUp /> Importar Excel</Button>
+                  </div>
+                </Section>
+              )}
+              </div>
             </div>
           )}
 
@@ -487,5 +518,7 @@ export function EquipmentForm({ row, categories, places, users, onClose, onSaved
         </div>
       </DialogContent>
     </Dialog>
+    {importing && <ImportInventoryDialog onClose={() => setImporting(false)} onDone={() => { setImporting(false); onImported() }} />}
+    </>
   )
 }

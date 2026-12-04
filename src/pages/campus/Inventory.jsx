@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Boxes, Bus, CheckCircle2, Cog, Landmark, ChevronLeft, ChevronRight, Cpu, Eye, Hash, FileDown, FileSpreadsheet, FileText, FileUp, ListChecks, MapPin, Monitor, Package, Pencil, Plus, Search, Tag, Trash2, Wrench, XCircle } from 'lucide-react'
+import { Boxes, Bus, CheckCircle2, Cog, Landmark, ChevronLeft, ChevronRight, Cpu, Eye, Hash, FileSpreadsheet, FileText, FileUp, ListChecks, MapPin, Monitor, Package, Pencil, Plus, Search, Tag, Trash2, Wrench, XCircle } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useApp } from '../../context/AppContext'
 import { canView, useCan } from '../../lib/permissions'
@@ -10,7 +10,6 @@ import { Field, Choice } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { Filters, PageHeader, Panel, Pill, StatCard, Table } from './kit'
-import { ImportInventoryDialog, downloadInventoryTemplate } from './InventoryImport'
 import { EquipmentForm, LEVELS } from './EquipmentForm'
 
 const ROOM_LEVELS = ['Primaria', 'Secundaria']
@@ -193,21 +192,6 @@ export function EquipmentPage() {
   const [deleteLoading, setDeleteLoading] = useState(false)
   const [filters, setFilters] = useState({ q: '', category: '', place: '', state: '', level: '' })
   const [stateCount, setStateCount] = useState({ total: 0 })
-  const [importing, setImporting] = useState(false)
-  const [downloading, setDownloading] = useState(false)
-
-  async function downloadTemplate() {
-    setDownloading(true)
-    try {
-      await downloadInventoryTemplate({ categories, places, users })
-      toast('Formato descargado. Complétalo y usa «Importar Excel».')
-    } catch (error) {
-      console.error(error)
-      toast('No se pudo generar el formato.', 'bad')
-    } finally {
-      setDownloading(false)
-    }
-  }
 
   async function load() {
     const [equipment, cats, site, people, summary] = await Promise.all([
@@ -312,8 +296,6 @@ export function EquipmentPage() {
             <Button type="button" variant="outline" onClick={exportPdf}><FileText className="text-[#b4413c]" /> Exportar PDF</Button>
             {admin && (
               <>
-                <Button type="button" variant="outline" disabled={downloading} onClick={downloadTemplate}><FileDown /> {downloading ? 'Preparando…' : 'Descargar formato'}</Button>
-                <Button type="button" variant="outline" onClick={() => setImporting(true)}><FileUp /> Importar Excel</Button>
                 <Button type="button" onClick={() => setFormRow(null)}><Plus /> Registrar bien</Button>
               </>
             )}
@@ -321,7 +303,6 @@ export function EquipmentPage() {
         )}
       />
       <InventoryTabs />
-      {importing && <ImportInventoryDialog onClose={() => setImporting(false)} onDone={load} />}
       {formRow !== undefined && (
         <EquipmentForm
           row={formRow}
@@ -330,6 +311,7 @@ export function EquipmentPage() {
           users={users}
           onClose={() => setFormRow(undefined)}
           onSaved={() => { setFormRow(undefined); load() }}
+          onImported={() => { setFormRow(undefined); load() }}
         />
       )}
       {viewing && <EquipmentDetail row={viewing} onClose={() => setViewing(null)} onEdit={admin ? () => { setFormRow(viewing); setViewing(null) } : null} />}
