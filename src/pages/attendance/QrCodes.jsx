@@ -24,11 +24,39 @@ function loadImage(src) {
   })
 }
 
-/** Draws the printable QR card onto a canvas and returns it as a PNG data URL. */
-async function renderCard(student) {
+/** Card orientations offered for the screen preview, the PNG and the printout. */
+const ORIENTATIONS = { vertical: 'Vertical', horizontal: 'Horizontal' }
+const ORIENTATION_KEY = 'qr-card-orientation'
+const savedOrientation = () => {
+  try { return ORIENTATIONS[localStorage.getItem(ORIENTATION_KEY)] ? localStorage.getItem(ORIENTATION_KEY) : 'vertical' } catch { return 'vertical' }
+}
+
+/** Splits a text into at most `max` lines that fit `width` (the last one ends in «…» if it does not fit). */
+function wrapLines(ctx, text, width, max) {
+  const words = text.split(/\s+/)
+  const lines = []
+  let line = ''
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word
+    if (ctx.measureText(next).width <= width || !line) line = next
+    else { lines.push(line); line = word }
+  }
+  if (line) lines.push(line)
+  if (lines.length <= max) return lines
+  const kept = lines.slice(0, max)
+  let last = `${kept[max - 1]}…`
+  while (ctx.measureText(last).width > width && last.length > 2) last = `${last.slice(0, -2)}…`
+  kept[max - 1] = last
+  return kept
+}
+
+/** Draws the printable QR card (vertical or horizontal) onto a canvas and returns it as a PNG data URL. */
+async function renderCard(student, orientation = 'vertical') {
+  const horizontal = orientation === 'horizontal'
   const scale = 2
-  const width = 360
-  const height = 500
+  const width = horizontal ? 560 : 360
+  const height = horizontal ? 320 : 500
+  const header = horizontal ? 76 : 88
   const canvas = document.createElement('canvas')
   canvas.width = width * scale
   canvas.height = height * scale
@@ -43,37 +71,65 @@ async function renderCard(student) {
   gradient.addColorStop(1, '#1d4ed8')
   ctx.fillStyle = gradient
   ctx.beginPath()
-  ctx.roundRect(0, 0, width, 88, [18, 18, 0, 0])
+  ctx.roundRect(0, 0, width, header, [18, 18, 0, 0])
   ctx.fill()
   const logo = await loadImage(schoolLogo).catch(() => null)
+  const logoSize = horizontal ? 50 : 56
+  const logoTop = (header - logoSize) / 2
   if (logo) {
     ctx.fillStyle = '#ffffff'
     ctx.beginPath()
-    ctx.roundRect(18, 16, 56, 56, 10)
+    ctx.roundRect(18, logoTop, logoSize, logoSize, 10)
     ctx.fill()
-    ctx.drawImage(logo, 21, 19, 50, 50)
+    ctx.drawImage(logo, 21, logoTop + 3, logoSize - 6, logoSize - 6)
   }
   ctx.fillStyle = '#ffffff'
   ctx.font = 'bold 22px Manrope, Arial, sans-serif'
-  ctx.fillText(SCHOOL.name.toUpperCase(), 88, 46)
+  ctx.fillText(SCHOOL.name.toUpperCase(), 32 + logoSize, header / 2 + 2)
   ctx.font = '14px Manrope, Arial, sans-serif'
-  ctx.fillText('Código de Asistencia', 88, 68)
+  ctx.fillText('Código de Asistencia', 32 + logoSize, header / 2 + 24)
   const qr = await loadImage(await QRCode.toDataURL(student.qrToken, qrOptions))
-  ctx.drawImage(qr, 70, 108, 220, 220)
-  ctx.fillStyle = '#e8effc'
-  ctx.beginPath()
-  ctx.roundRect(30, 346, 300, 40, 10)
-  ctx.fill()
-  ctx.fillStyle = '#0b1730'
-  ctx.font = 'bold 17px Manrope, Arial, sans-serif'
-  ctx.textAlign = 'center'
   const name = `${student.firstNames} ${student.lastNames}`
-  ctx.fillText(name.length > 30 ? `${name.slice(0, 29)}…` : name, width / 2, 372)
-  ctx.font = '600 15px Manrope, Arial, sans-serif'
-  ctx.fillText(`Código: ${student.code}`, width / 2, 414)
-  ctx.font = '14px Manrope, Arial, sans-serif'
-  ctx.fillStyle = '#475569'
-  ctx.fillText(`${student.level} – ${student.grade} Grado – Sección ${student.section}`, width / 2, 438)
+  const place = `${student.level} – ${student.grade} Grado – Sección ${student.section}`
+
+  if (horizontal) {
+    // QR on the left, student data on the right.
+    const qrSize = 196
+    const qrTop = header + (height - header - 26 - qrSize) / 2
+    ctx.drawImage(qr, 26, qrTop, qrSize, qrSize)
+    const left = 250
+    const textWidth = width - left - 24
+    ctx.fillStyle = '#e8effc'
+    ctx.font = 'bold 18px Manrope, Arial, sans-serif'
+    const nameLines = wrapLines(ctx, name, textWidth - 24, 2)
+    const boxHeight = 20 + nameLines.length * 24
+    const boxTop = header + 34
+    ctx.beginPath()
+    ctx.roundRect(left, boxTop, textWidth, boxHeight, 10)
+    ctx.fill()
+    ctx.fillStyle = '#0b1730'
+    nameLines.forEach((line, index) => ctx.fillText(line, left + 12, boxTop + 30 + index * 24))
+    ctx.font = '600 16px Manrope, Arial, sans-serif'
+    ctx.fillText(`Código: ${student.code}`, left, boxTop + boxHeight + 34)
+    ctx.font = '14px Manrope, Arial, sans-serif'
+    ctx.fillStyle = '#475569'
+    wrapLines(ctx, place, textWidth, 2).forEach((line, index) => ctx.fillText(line, left, boxTop + boxHeight + 60 + index * 20))
+  } else {
+    ctx.drawImage(qr, 70, 108, 220, 220)
+    ctx.fillStyle = '#e8effc'
+    ctx.beginPath()
+    ctx.roundRect(30, 346, 300, 40, 10)
+    ctx.fill()
+    ctx.fillStyle = '#0b1730'
+    ctx.font = 'bold 17px Manrope, Arial, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText(wrapLines(ctx, name, 280, 1)[0], width / 2, 372)
+    ctx.font = '600 15px Manrope, Arial, sans-serif'
+    ctx.fillText(`Código: ${student.code}`, width / 2, 414)
+    ctx.font = '14px Manrope, Arial, sans-serif'
+    ctx.fillStyle = '#475569'
+    ctx.fillText(place, width / 2, 438)
+  }
   ctx.fillStyle = gradient
   ctx.beginPath()
   ctx.roundRect(0, height - 26, width, 26, [0, 0, 18, 18])
@@ -81,17 +137,17 @@ async function renderCard(student) {
   return canvas.toDataURL('image/png')
 }
 
-async function printCards(students, toast) {
+async function printCards(students, toast, orientation = 'vertical') {
   if (!students.length) return toast('No hay estudiantes con QR activo para imprimir.', 'bad')
   const win = window.open('', '_blank')
   if (!win) return toast('El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes.', 'bad')
   win.document.write('<p style="font-family:sans-serif">Preparando tarjetas…</p>')
   const images = []
-  for (const student of students) images.push(await renderCard(student))
+  for (const student of students) images.push(await renderCard(student, orientation))
   win.document.open()
   win.document.write(`<!DOCTYPE html><html><head><title>Códigos QR · ${SCHOOL.name}</title>
     <style>@page{size:A4;margin:10mm}body{margin:0;font-family:sans-serif}
-    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}
+    .grid{display:grid;grid-template-columns:repeat(${orientation === 'horizontal' ? 2 : 3},1fr);gap:6mm}
     img{width:100%;border:1px solid #cbd5e1;border-radius:4mm;break-inside:avoid}</style></head>
     <body><div class="grid">${images.map((src) => `<img src="${src}" alt="">`).join('')}</div>
     <script>window.onload=()=>{window.print()}</script></body></html>`)
@@ -109,6 +165,11 @@ export default function QrCodesPage() {
   const [current, setCurrent] = useState(null)
   const [busy, setBusy] = useState('')
   const [confirmMass, setConfirmMass] = useState(false)
+  const [orientation, setOrientationState] = useState(savedOrientation)
+  const setOrientation = (value) => {
+    setOrientationState(value)
+    try { localStorage.setItem(ORIENTATION_KEY, value) } catch { /* the choice just is not remembered */ }
+  }
 
   const active = current ? students.find((item) => item.id === current.id) || current : students[0]
 
@@ -124,7 +185,7 @@ export default function QrCodesPage() {
   }
 
   async function download() {
-    const url = await renderCard(active)
+    const url = await renderCard(active, orientation)
     const link = document.createElement('a')
     link.href = url
     link.download = `qr-${active.code}.png`
@@ -152,7 +213,7 @@ export default function QrCodesPage() {
         description="Generación y gestión de los códigos QR de los estudiantes."
         actions={
           <>
-            <Button type="button" variant="outline" disabled={busy === 'print'} onClick={async () => { setBusy('print'); await printCards(printable, toast); setBusy('') }}>
+            <Button type="button" variant="outline" disabled={busy === 'print'} onClick={async () => { setBusy('print'); await printCards(printable, toast, orientation); setBusy('') }}>
               <Printer /> {busy === 'print' ? 'Preparando…' : `Imprimir masivo${selected.length ? ` (${printable.length})` : ''}`}
             </Button>
             {canEdit && <Button type="button" onClick={() => setConfirmMass(true)}><QrCode /> Generar QR masivo</Button>}
@@ -215,7 +276,7 @@ export default function QrCodesPage() {
         </Panel>
 
         <Panel title="Código QR del estudiante" icon={QrCode}>
-          {active ? <QrCard student={active} canEdit={canEdit} busy={busy} onDownload={download} onPrint={() => printCards([active], toast)} onAction={act} /> : (
+          {active ? <QrCard student={active} canEdit={canEdit} busy={busy} orientation={orientation} onOrientation={setOrientation} onDownload={download} onPrint={() => printCards([active], toast, orientation)} onAction={act} /> : (
             <div className="flex min-h-80 flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
               <UserRound className="size-10 opacity-40" /> Registra estudiantes para generar sus códigos QR.
             </div>
@@ -239,8 +300,9 @@ export default function QrCodesPage() {
   )
 }
 
-function QrCard({ student, canEdit, busy, onDownload, onPrint, onAction }) {
+function QrCard({ student, canEdit, busy, orientation, onOrientation, onDownload, onPrint, onAction }) {
   const [src, setSrc] = useState('')
+  const horizontal = orientation === 'horizontal'
 
   useEffect(() => {
     let active = true
@@ -248,9 +310,23 @@ function QrCard({ student, canEdit, busy, onDownload, onPrint, onAction }) {
     return () => { active = false }
   }, [student.qrToken])
 
+  const qr = src ? <img src={src} alt={`QR de ${student.fullName}`} className={horizontal ? 'size-32 shrink-0 sm:size-36' : 'size-44'} /> : <div className={cn('animate-pulse rounded bg-slate-100', horizontal ? 'size-32 shrink-0 sm:size-36' : 'size-44')} />
+  const name = <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm font-bold"><UserRound className="size-4 shrink-0" /><span className="min-w-0">{student.firstNames} {student.lastNames}</span></div>
+
   return (
     <div className="space-y-4">
-      <div className={cn('mx-auto max-w-[280px] overflow-hidden rounded-2xl border border-border bg-white text-slate-900 shadow-lg', !student.qrActive && 'opacity-50 grayscale')}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-muted-foreground">Orientación de la tarjeta</span>
+        <div className="flex rounded-lg border border-border bg-card p-0.5" role="radiogroup" aria-label="Orientación de la tarjeta">
+          {Object.entries(ORIENTATIONS).map(([value, label]) => (
+            <button key={value} type="button" role="radio" aria-checked={orientation === value} onClick={() => onOrientation(value)}
+              className={cn('flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold transition-colors', orientation === value ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted')}>
+              <span className={cn('rounded-[2px] border-[1.5px] border-current', value === 'vertical' ? 'h-3.5 w-2.5' : 'h-2.5 w-3.5')} aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className={cn('mx-auto overflow-hidden rounded-2xl border border-border bg-white text-slate-900 shadow-lg', horizontal ? 'max-w-[440px]' : 'max-w-[280px]', !student.qrActive && 'opacity-50 grayscale')}>
         <div className="flex items-center gap-3 bg-gradient-to-r from-[#0b1730] to-[#1e3a8a] px-4 py-3 text-white">
           <img src={schoolLogo} alt="" className="size-10 rounded-md bg-white object-contain p-0.5" />
           <div className="leading-tight">
@@ -258,10 +334,23 @@ function QrCard({ student, canEdit, busy, onDownload, onPrint, onAction }) {
             <p className="text-xs text-white/80">Código de Asistencia</p>
           </div>
         </div>
-        <div className="flex justify-center p-4">{src ? <img src={src} alt={`QR de ${student.fullName}`} className="size-44" /> : <div className="size-44 animate-pulse rounded bg-slate-100" />}</div>
-        <div className="mx-4 flex items-center justify-center gap-2 rounded-lg bg-slate-50 py-2 text-sm font-bold"><UserRound className="size-4" />{student.firstNames} {student.lastNames}</div>
-        <p className="mt-2 text-center text-sm font-semibold">Código: {student.code}</p>
-        <p className="pb-3 text-center text-xs text-slate-500">{student.level} – {student.grade} Grado – Sección {student.section}</p>
+        {horizontal ? (
+          <div className="flex items-center gap-4 p-4">
+            {qr}
+            <div className="min-w-0 flex-1 space-y-2">
+              {name}
+              <p className="text-sm font-semibold">Código: {student.code}</p>
+              <p className="text-xs text-slate-500">{student.level} – {student.grade} Grado – Sección {student.section}</p>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex justify-center p-4">{qr}</div>
+            <div className="mx-4 flex justify-center">{name}</div>
+            <p className="mt-2 text-center text-sm font-semibold">Código: {student.code}</p>
+            <p className="pb-3 text-center text-xs text-slate-500">{student.level} – {student.grade} Grado – Sección {student.section}</p>
+          </>
+        )}
         <div className="h-3 bg-gradient-to-r from-[#0b1730] to-[#1e3a8a]" />
       </div>
       {!student.qrActive && <p className="text-center text-xs font-semibold text-destructive">Este QR está desactivado: el lector lo rechazará.</p>}
