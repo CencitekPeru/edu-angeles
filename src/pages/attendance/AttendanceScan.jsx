@@ -438,11 +438,6 @@ function ManualMode({ onSaved }) {
                 })}
               </div>
             </div>
-            <label className="grid gap-1.5 text-sm font-semibold text-foreground">
-              <span>Motivo u observación <span className="font-normal text-muted-foreground">(opcional)</span></span>
-              <Textarea value={form.note} maxLength={200} onChange={(event) => setForm({ ...form, note: event.target.value })} placeholder="Ingrese el motivo u observación…" />
-              <span className="text-right text-xs font-normal text-muted-foreground">{form.note.length} / 200</span>
-            </label>
             <div className="grid grid-cols-2 gap-3">
               <Button type="button" variant="outline" onClick={() => setStudent(null)}>Cancelar</Button>
               <Button type="submit" disabled={busy}><CheckCircle2 /> {busy ? 'Guardando…' : 'Guardar registro'}</Button>
