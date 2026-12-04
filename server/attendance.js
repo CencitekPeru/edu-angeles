@@ -11,7 +11,8 @@ import { linkGuardian } from './parents.js'
 const uploadDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'uploads')
 fs.mkdirSync(uploadDir, { recursive: true })
 
-const fileUpload = (allowed) => multer({
+/** `strict` rejects a file of another type with an error instead of silently dropping it. */
+const fileUpload = (allowed, strict = false) => multer({
   storage: multer.diskStorage({
     destination: uploadDir,
     filename: (_req, file, done) => {
@@ -20,16 +21,48 @@ const fileUpload = (allowed) => multer({
     },
   }),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
-  fileFilter: (_req, file, done) => done(null, allowed.includes(file.mimetype)),
+  fileFilter: (_req, file, done) => {
+    const accepted = allowed.includes(file.mimetype)
+    if (!accepted && strict) return done(Object.assign(new Error('Formato no permitido.'), { code: 'BAD_TYPE' }))
+    done(null, accepted)
+  },
 })
 const photoUpload = fileUpload(['image/jpeg', 'image/png', 'image/webp'])
-const evidenceUpload = fileUpload(['image/jpeg', 'image/png', 'application/pdf'])
+const evidenceUpload = fileUpload(['image/jpeg', 'image/png', 'application/pdf'], true)
+
+/** Evidence upload with clear messages: file too large or of a type that is not accepted. */
+function withEvidence(req, res, next) {
+  evidenceUpload.array('photos', 1)(req, res, (error) => {
+    if (error) {
+      const message = error.code === 'LIMIT_FILE_SIZE' ? 'La evidencia supera el tamaño máximo de 5 MB.' : error.code === 'BAD_TYPE' ? 'La evidencia debe ser PDF, JPG o PNG.' : 'No se pudo subir la evidencia.'
+      return res.status(400).json({ ok: false, error: message })
+    }
+    next()
+  })
+}
 
 const wrap = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next)
 
 export const LEVELS = ['Primaria', 'Secundaria']
 export const GRADES = ['1°', '2°', '3°', '4°', '5°', '6°']
 const STATUSES = ['presente', 'tardanza', 'inasistencia']
+const STATUS_TEXT = { presente: 'Presente', tardanza: 'Tardanza', inasistencia: 'Inasistencia' }
+
+/**
+ * Attendance is recorded once a day and its status (presente, tardanza, inasistencia) never changes afterwards.
+ * The only later change allowed is to justify an absence or a late arrival. Returns why a justification of
+ * `type` cannot be made against the day's `record`, or '' when it can.
+ */
+function justificationProblem(type, record) {
+  if (type === 'inasistencia') {
+    if (record && record.status !== 'inasistencia') return `Ese día el estudiante tiene registrado «${STATUS_TEXT[record.status]}»: no hay falta que justificar.`
+    if (record?.justified) return 'Esa falta ya está justificada.'
+    return ''
+  }
+  if (!record || record.status !== 'tardanza') return `Ese día no hay una tardanza registrada${record ? ` (el registro es «${STATUS_TEXT[record.status]}»)` : ''}.`
+  if (record.justified) return 'Esa tardanza ya está justificada.'
+  return ''
+}
 const TIME_ZONE = 'America/Lima'
 
 /** Current date (YYYY-MM-DD) and time (HH:MM) in Peru, independent of the server's timezone. */
@@ -475,11 +508,13 @@ export function attendanceRouter() {
     }
     const { date, time } = nowLima()
     const [existing] = await getPool().query('SELECT * FROM attendance WHERE student_id = ? AND date = ?', [student.id, date])
-    if (existing[0] && existing[0].status !== 'inasistencia') {
+    if (existing[0]) {
       return res.status(409).json({
         ok: false,
         duplicate: true,
-        error: `${student.first_names} ${student.last_names} ya registró su ingreso hoy a las ${String(existing[0].time).slice(0, 5)}.`,
+        error: existing[0].status === 'inasistencia'
+          ? `${student.first_names} ${student.last_names} ya tiene registrada una falta hoy. La asistencia no se puede cambiar; solo se puede justificar.`
+          : `${student.first_names} ${student.last_names} ya registró su ingreso hoy a las ${String(existing[0].time).slice(0, 5)}.`,
         record: mapRecord({ ...existing[0], ...student, id: existing[0].id }),
       })
     }
@@ -503,6 +538,19 @@ export function attendanceRouter() {
     if (!studentId) return res.status(400).json({ ok: false, error: 'Selecciona un estudiante.' })
     if (!STATUSES.includes(status)) return res.status(400).json({ ok: false, error: 'Selecciona el tipo de asistencia.' })
     if (date > today) return res.status(400).json({ ok: false, error: 'No se puede registrar asistencia en fechas futuras.' })
+    if (status === 'tardanza' && !time) return res.status(400).json({ ok: false, error: 'Indica la hora de ingreso.' })
+    const [[student]] = await getPool().query('SELECT id, first_names, last_names FROM students WHERE id = ? AND active = 1', [studentId])
+    if (!student) return res.status(404).json({ ok: false, error: 'El estudiante no existe o está inactivo.' })
+    // Attendance is recorded once a day and cannot be changed afterwards (only justified).
+    const [[existing]] = await getPool().query('SELECT status, time FROM attendance WHERE student_id = ? AND date = ?', [studentId, date])
+    if (existing) {
+      const when = existing.time ? ` a las ${String(existing.time).slice(0, 5)}` : ''
+      return res.status(409).json({
+        ok: false,
+        duplicate: true,
+        error: `${student.first_names} ${student.last_names} ya tiene registrada su asistencia de ese día (${STATUS_TEXT[existing.status]}${when}). Una vez registrada no se puede cambiar; solo se puede justificar una falta o tardanza.`,
+      })
+    }
     const connection = await getPool().getConnection()
     try {
       await upsertAttendance(connection, { studentId, date, time, status, method: 'manual', note: req.body.note, userId: req.user.id, action: 'manual' })
@@ -512,7 +560,7 @@ export function attendanceRouter() {
     res.json({ ok: true })
   }))
 
-  router.post('/api/attendance/modify', evidenceUpload.array('photos', 1), wrap(async (req, res) => {
+  router.post('/api/attendance/modify', withEvidence, wrap(async (req, res) => {
     const studentId = Number(req.body.studentId)
     const date = String(req.body.date || '')
     const type = String(req.body.type || '')
@@ -524,19 +572,24 @@ export function attendanceRouter() {
     let status
     let justified = false
     let time = current[0]?.time ? String(current[0].time).slice(0, 5) : null
+    // The status never changes: a justification keeps the recorded status and time and only marks it as justified.
     if (type === 'inasistencia_justificada') { status = 'inasistencia'; justified = true; time = null }
     else if (type === 'inasistencia_injustificada') { status = 'inasistencia'; time = null }
-    else if (type === 'tardanza_justificada') { status = 'tardanza'; justified = true; time = isTime(req.body.time) ? req.body.time : time }
+    else if (type === 'tardanza_justificada') { status = 'tardanza'; justified = true }
     else if (type === 'correccion') {
-      status = String(req.body.status || '')
-      if (!STATUSES.includes(status)) return res.status(400).json({ ok: false, error: 'Selecciona el estado corregido.' })
-      time = status === 'inasistencia' ? null : (isTime(req.body.time) ? req.body.time : time)
-      if (status !== 'inasistencia' && !time) return res.status(400).json({ ok: false, error: 'Indica la hora de ingreso.' })
+      return res.status(400).json({ ok: false, error: 'Un registro de asistencia no se puede cambiar una vez guardado; solo se puede justificar una falta o tardanza.' })
     } else {
-      return res.status(400).json({ ok: false, error: 'Selecciona el tipo de modificación.' })
+      return res.status(400).json({ ok: false, error: 'Selecciona el tipo de justificación.' })
     }
-    if (status === 'tardanza' && !time) return res.status(400).json({ ok: false, error: 'Indica la hora de ingreso de la tardanza.' })
     if (justified && !reason) return res.status(400).json({ ok: false, error: 'Selecciona el motivo de la justificación.' })
+    const record = current[0]
+    if (type === 'inasistencia_injustificada' && record) {
+      return res.status(409).json({ ok: false, error: `Ese día ya está registrado como «${STATUS_TEXT[record.status]}» y no se puede cambiar.` })
+    }
+    if (justified) {
+      const problem = justificationProblem(status, record)
+      if (problem) return res.status(409).json({ ok: false, error: problem })
+    }
     const file = req.files?.[0]
     const connection = await getPool().getConnection()
     try {
@@ -630,7 +683,7 @@ export function attendanceRouter() {
     res.json({ ok: true, justifications: items, counts })
   }))
 
-  router.post('/api/justifications', evidenceUpload.array('photos', 1), wrap(async (req, res) => {
+  router.post('/api/justifications', withEvidence, wrap(async (req, res) => {
     const studentId = Number(req.body.studentId)
     const date = String(req.body.date || '')
     const type = String(req.body.type || '')
@@ -639,6 +692,11 @@ export function attendanceRouter() {
     if (!isDate(date) || date > nowLima().date) return res.status(400).json({ ok: false, error: 'Indica una fecha válida (no futura).' })
     if (!['inasistencia', 'tardanza'].includes(type)) return res.status(400).json({ ok: false, error: 'Selecciona el tipo (inasistencia o tardanza).' })
     if (reason.length < 3) return res.status(400).json({ ok: false, error: 'Indica el motivo.' })
+    const [[record]] = await getPool().query('SELECT status, justified FROM attendance WHERE student_id = ? AND date = ?', [studentId, date])
+    const problem = justificationProblem(type, record)
+    if (problem) return res.status(409).json({ ok: false, error: problem })
+    const [pending] = await getPool().query(`SELECT id FROM justifications WHERE student_id = ? AND date = ? AND status = 'pendiente'`, [studentId, date])
+    if (pending.length) return res.status(409).json({ ok: false, error: 'Ya hay una justificación pendiente de revisión para ese día.' })
     const file = req.files?.[0]
     const [created] = await getPool().query(
       `INSERT INTO justifications (student_id, date, type, reason, description, evidence, evidence_name, status, created_by)
@@ -661,14 +719,14 @@ export function attendanceRouter() {
       await connection.query('UPDATE justifications SET status = ?, decided_by = ?, decided_at = NOW() WHERE id = ?', [status, req.user.id, item.id])
       if (status === 'aprobada') {
         const date = String(item.date).slice(0, 10)
-        const [current] = await connection.query('SELECT * FROM attendance WHERE student_id = ? AND date = ?', [item.student_id, date])
-        const time = item.type === 'tardanza' ? (current[0]?.time ? String(current[0].time).slice(0, 5) : null) : null
-        if (item.type === 'tardanza' && !time) {
-          // A late arrival without a recorded time cannot be marked as justified tardiness; keep it as a justified absence instead.
-          await upsertAttendance(connection, { studentId: item.student_id, date, time: null, status: 'inasistencia', justified: true, method: current[0]?.method || 'manual', note: `Justificado: ${item.reason}`, userId: req.user.id, action: 'justificacion' })
-        } else {
-          await upsertAttendance(connection, { studentId: item.student_id, date, time, status: item.type, justified: true, method: current[0]?.method || 'manual', note: `Justificado: ${item.reason}`, userId: req.user.id, action: 'justificacion' })
+        const [current] = await connection.query('SELECT * FROM attendance WHERE student_id = ? AND date = ? FOR UPDATE', [item.student_id, date])
+        const problem = justificationProblem(item.type, current[0])
+        if (problem) {
+          await connection.rollback()
+          return res.status(409).json({ ok: false, error: `No se puede aprobar: ${problem.charAt(0).toLowerCase()}${problem.slice(1)} Recházala.` })
         }
+        const time = item.type === 'tardanza' ? String(current[0].time).slice(0, 5) : null
+        await upsertAttendance(connection, { studentId: item.student_id, date, time, status: item.type, justified: true, method: current[0]?.method || 'manual', note: `Justificado: ${item.reason}`, userId: req.user.id, action: 'justificacion' })
       }
       await connection.commit()
     } catch (error) {

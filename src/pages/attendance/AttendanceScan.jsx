@@ -416,7 +416,8 @@ function ManualMode({ onSaved }) {
             <StudentCard student={student} />
             {student.today && (
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Info className="size-4" /> Ya tiene registro hoy: <StatusChip status={student.today.status} /> {student.today.time && `a las ${student.today.time}`}. Guardar lo actualizará.
+                <Info className="size-4" /> Ya tiene registro hoy: <StatusChip status={student.today.status} /> {student.today.time && `a las ${student.today.time}`}.
+ La asistencia se registra una sola vez al día y no se puede cambiar{student.today.status === 'presente' ? '.' : '; solo se puede justificar en «Justificar / modificar».'}
               </p>
             )}
             <label className="flex items-center justify-between gap-4 text-sm font-semibold text-foreground">
@@ -440,7 +441,7 @@ function ManualMode({ onSaved }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Button type="button" variant="outline" onClick={() => setStudent(null)}>Cancelar</Button>
-              <Button type="submit" disabled={busy}><CheckCircle2 /> {busy ? 'Guardando…' : 'Guardar registro'}</Button>
+              <Button type="submit" disabled={busy || Boolean(student.today)}><CheckCircle2 /> {busy ? 'Guardando…' : 'Guardar registro'}</Button>
             </div>
           </form>
         )}
@@ -457,25 +458,42 @@ const MOD_TYPES = [
   { id: 'inasistencia_justificada', label: 'Inasistencia justificada', icon: FileText, tone: 'text-primary dark:text-blue-300' },
   { id: 'inasistencia_injustificada', label: 'Inasistencia injustificada', icon: XCircle, tone: 'text-[#b4413c] dark:text-rose-300' },
   { id: 'tardanza_justificada', label: 'Tardanza justificada', icon: Clock, tone: 'text-[#b7832f] dark:text-amber-300' },
-  { id: 'correccion', label: 'Corrección de registro', icon: Pencil, tone: 'text-primary dark:text-violet-300' },
 ]
+
+/**
+ * What can be done with the day's record. A recorded status never changes; only an absence or a late arrival
+ * can be justified, and a day without record can be registered as an absence (justified or not).
+ * Returns the allowed options and, when there are none, why.
+ */
+function allowedChanges(current) {
+  if (current === undefined) return { types: [], reason: '' }
+  if (!current) return { types: ['inasistencia_justificada', 'inasistencia_injustificada'], reason: '' }
+  if (current.status === 'presente') return { types: [], reason: 'El estudiante asistió (Presente): no hay nada que justificar. Un registro de asistencia no se puede cambiar.' }
+  if (current.justified) return { types: [], reason: `Esta ${current.status === 'tardanza' ? 'tardanza' : 'falta'} ya está justificada: no hay más cambios posibles.` }
+  return { types: [current.status === 'tardanza' ? 'tardanza_justificada' : 'inasistencia_justificada'], reason: '' }
+}
 
 function JustifyMode({ onSaved }) {
   const { toast } = useApp()
   const [student, setStudent] = useState(null)
   const [date, setDate] = useState(todayLima())
   const [current, setCurrent] = useState(undefined)
-  const [form, setForm] = useState({ type: 'inasistencia_justificada', reason: JUSTIFY_REASONS[0], note: '', time: '', status: 'presente' })
+  const [form, setForm] = useState({ type: '', reason: JUSTIFY_REASONS[0], note: '' })
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (!student) return undefined
     let active = true
+    setCurrent(undefined)
     api(`/api/attendance/student/${student.id}?date=${date}`).then((result) => {
-      if (!active || !result.ok) return
+      if (!active) return
+      if (!result.ok) {
+        setCurrent(null)
+        toast(result.error || 'No se pudo consultar el registro de ese día.', 'bad')
+        return
+      }
       setCurrent(result.record)
-      setForm((value) => ({ ...value, time: result.record?.time || '' }))
     })
     return () => { active = false }
   }, [student, date])
@@ -484,20 +502,24 @@ function JustifyMode({ onSaved }) {
     setCurrent(undefined)
     setStudent(next)
     setFile(null)
-    setForm({ type: 'inasistencia_justificada', reason: JUSTIFY_REASONS[0], note: '', time: '', status: 'presente' })
+    setForm({ type: '', reason: JUSTIFY_REASONS[0], note: '' })
   }
 
-  const needsReason = form.type === 'inasistencia_justificada' || form.type === 'tardanza_justificada'
-  const needsTime = form.type === 'tardanza_justificada' || (form.type === 'correccion' && form.status !== 'inasistencia')
+  const allowed = allowedChanges(current)
+  const options = MOD_TYPES.filter((item) => allowed.types.includes(item.id))
+  // Keep the chosen option valid for the record of the selected day.
+  const type = allowed.types.includes(form.type) ? form.type : allowed.types[0] || ''
+  const needsReason = type === 'inasistencia_justificada' || type === 'tardanza_justificada'
 
   async function save(event) {
     event.preventDefault()
     setBusy(true)
-    const fields = { studentId: student.id, date, type: form.type, reason: needsReason ? form.reason : '', note: form.note, time: needsTime ? form.time : '', status: form.status }
+    if (!type) return setBusy(false)
+    const fields = { studentId: student.id, date, type, reason: needsReason ? form.reason : '', note: form.note }
     const result = await upload('/api/attendance/modify', file ? [file] : [], fields)
     setBusy(false)
     if (!result.ok) return toast(result.error || 'No se pudo guardar la modificación.', 'bad')
-    toast('Asistencia modificada. El cambio quedó registrado en la auditoría.')
+    toast(type === 'inasistencia_injustificada' ? 'Falta registrada. Quedó en la auditoría.' : 'Justificación registrada. Quedó en la auditoría.')
     setStudent(null)
     onSaved()
   }
@@ -522,60 +544,57 @@ function JustifyMode({ onSaved }) {
                 </div>
               </div>
             </div>
-            <div>
-              <p className="mb-2 text-sm font-semibold text-foreground">Tipo de modificación / justificación</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {MOD_TYPES.map((item) => {
-                  const Icon = item.icon
-                  const active = form.type === item.id
-                  return (
-                    <label key={item.id} className={cn('flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm font-semibold', item.tone, active ? 'border-primary bg-slate-50 ring-1 ring-primary dark:bg-blue-500/10' : 'border-border hover:bg-muted')}>
-                      <input type="radio" name="modtype" checked={active} onChange={() => setForm({ ...form, type: item.id })} className="accent-[var(--primary)]" />
-                      <Icon className="size-4" />
-                      {item.label}
-                    </label>
-                  )
-                })}
-              </div>
-            </div>
-            {form.type === 'correccion' && (
-              <label className="grid gap-1.5 text-sm font-semibold text-foreground">
-                Estado corregido
-                <Select value={form.status} onChange={(status) => setForm({ ...form, status })} options={Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.label }))} />
-              </label>
+            {current !== undefined && !options.length && (
+              <p className="flex items-start gap-2 rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm text-foreground dark:bg-muted/40">
+                <Info className="mt-0.5 size-4 shrink-0 text-primary" /> {allowed.reason}
+              </p>
             )}
-            {needsTime && (
-              <label className="grid gap-1.5 text-sm font-semibold text-foreground">
-                Hora de ingreso
-                <Input type="time" value={form.time} onChange={(event) => setForm({ ...form, time: event.target.value })} required className="w-40" />
-              </label>
-            )}
-            {needsReason && (
-              <label className="grid gap-1.5 text-sm font-semibold text-foreground">
-                Motivo de justificación
-                <Select value={form.reason} onChange={(reason) => setForm({ ...form, reason })} options={JUSTIFY_REASONS.map((value) => ({ value, label: value }))} />
-              </label>
-            )}
-            <label className="grid gap-1.5 text-sm font-semibold text-foreground">
-              <span>Observación <span className="font-normal text-muted-foreground">(opcional)</span></span>
-              <Textarea value={form.note} maxLength={300} onChange={(event) => setForm({ ...form, note: event.target.value })} placeholder="Detalle o sustentación de la justificación…" />
-              <span className="text-right text-xs font-normal text-muted-foreground">{form.note.length} / 300</span>
-            </label>
-            {needsReason && (
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className="font-semibold text-foreground">Evidencia <span className="font-normal text-muted-foreground">(opcional)</span></span>
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-primary/40 px-3 py-1.5 text-sm font-semibold text-primary hover:bg-muted dark:hover:bg-blue-500/10">
-                  <Paperclip className="size-4" /> {file ? 'Cambiar archivo' : 'Adjuntar archivo'}
-                  <input type="file" accept=".pdf,image/jpeg,image/png" className="sr-only" onChange={(event) => setFile(event.target.files?.[0] || null)} />
+            {options.length > 0 && (
+              <>
+                <div>
+                  <p className="mb-2 text-sm font-semibold text-foreground">{current ? 'Justificación disponible' : 'Registrar el día como'}</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {options.map((item) => {
+                      const Icon = item.icon
+                      const active = type === item.id
+                      return (
+                        <label key={item.id} className={cn('flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm font-semibold', item.tone, active ? 'border-primary bg-slate-50 ring-1 ring-primary dark:bg-blue-500/10' : 'border-border hover:bg-muted')}>
+                          <input type="radio" name="modtype" checked={active} onChange={() => setForm({ ...form, type: item.id })} className="accent-[var(--primary)]" />
+                          <Icon className="size-4" />
+                          {item.label}
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
+                {needsReason && (
+                  <label className="grid gap-1.5 text-sm font-semibold text-foreground">
+                    Motivo de justificación
+                    <Select value={form.reason} onChange={(reason) => setForm({ ...form, reason })} options={JUSTIFY_REASONS.map((value) => ({ value, label: value }))} />
+                  </label>
+                )}
+                <label className="grid gap-1.5 text-sm font-semibold text-foreground">
+                  <span>Observación <span className="font-normal text-muted-foreground">(opcional)</span></span>
+                  <Textarea value={form.note} maxLength={300} onChange={(event) => setForm({ ...form, note: event.target.value })} placeholder="Detalle o sustentación de la justificación…" />
+                  <span className="text-right text-xs font-normal text-muted-foreground">{form.note.length} / 300</span>
                 </label>
-                {file ? (
-                  <span className="flex items-center gap-1 text-xs text-foreground">{file.name}<button type="button" onClick={() => setFile(null)} aria-label="Quitar archivo"><X className="size-3.5" /></button></span>
-                ) : <span className="text-xs text-muted-foreground">PDF, JPG o PNG (máx. 5 MB)</span>}
-              </div>
+                {needsReason && (
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <span className="font-semibold text-foreground">Evidencia <span className="font-normal text-muted-foreground">(opcional)</span></span>
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-primary/40 px-3 py-1.5 text-sm font-semibold text-primary hover:bg-muted dark:hover:bg-blue-500/10">
+                      <Paperclip className="size-4" /> {file ? 'Cambiar archivo' : 'Adjuntar archivo'}
+                      <input type="file" accept=".pdf,image/jpeg,image/png" className="sr-only" onChange={(event) => setFile(event.target.files?.[0] || null)} />
+                    </label>
+                    {file ? (
+                      <span className="flex items-center gap-1 text-xs text-foreground">{file.name}<button type="button" onClick={() => setFile(null)} aria-label="Quitar archivo"><X className="size-3.5" /></button></span>
+                    ) : <span className="text-xs text-muted-foreground">PDF, JPG o PNG (máx. 5 MB)</span>}
+                  </div>
+                )}
+              </>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="outline" onClick={() => setStudent(null)}><XCircle /> Cancelar</Button>
-              <Button type="submit" disabled={busy || current === undefined}><CheckCircle2 /> {busy ? 'Guardando…' : 'Guardar cambios'}</Button>
+              <Button type="button" variant="outline" onClick={() => setStudent(null)}><XCircle /> {options.length ? 'Cancelar' : 'Cerrar'}</Button>
+              {options.length > 0 && <Button type="submit" disabled={busy}><CheckCircle2 /> {busy ? 'Guardando…' : 'Guardar'}</Button>}
             </div>
             <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-foreground dark:bg-blue-500/10 dark:text-blue-200">
               <Info className="size-4 shrink-0" /> Toda modificación o justificación queda registrada y auditada con el usuario y la fecha/hora del cambio.
