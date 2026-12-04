@@ -27,6 +27,10 @@ function loadImage(src) {
 /** Card orientations offered for the screen preview, the PNG and the printout. */
 const ORIENTATIONS = { vertical: 'Vertical', horizontal: 'Horizontal' }
 const ORIENTATION_KEY = 'qr-card-orientation'
+/** Printed size of the card in millimetres: 7 × 10 cm vertical, 10 × 7 cm horizontal. */
+const CARD_MM = { vertical: { width: 70, height: 100 }, horizontal: { width: 100, height: 70 } }
+/** The PNG is made at print resolution, so it prints sharp at its real size. */
+const PRINT_DPI = 300
 const savedOrientation = () => {
   try { return ORIENTATIONS[localStorage.getItem(ORIENTATION_KEY)] ? localStorage.getItem(ORIENTATION_KEY) : 'vertical' } catch { return 'vertical' }
 }
@@ -53,13 +57,16 @@ function wrapLines(ctx, text, width, max) {
 /** Draws the printable QR card (vertical or horizontal) onto a canvas and returns it as a PNG data URL. */
 async function renderCard(student, orientation = 'vertical') {
   const horizontal = orientation === 'horizontal'
-  const scale = 2
-  const width = horizontal ? 560 : 360
-  const height = horizontal ? 320 : 500
+  // Drawing units keep the 7:10 (or 10:7) proportion of the printed card; `scale` takes them to 300 ppp.
+  const width = horizontal ? 500 : 350
+  const height = horizontal ? 350 : 500
+  const mm = CARD_MM[horizontal ? 'horizontal' : 'vertical']
+  const pixelWidth = Math.round((mm.width / 25.4) * PRINT_DPI)
+  const scale = pixelWidth / width
   const header = horizontal ? 76 : 88
   const canvas = document.createElement('canvas')
-  canvas.width = width * scale
-  canvas.height = height * scale
+  canvas.width = pixelWidth
+  canvas.height = Math.round((mm.height / 25.4) * PRINT_DPI)
   const ctx = canvas.getContext('2d')
   ctx.scale(scale, scale)
   ctx.fillStyle = '#ffffff'
@@ -85,7 +92,7 @@ async function renderCard(student, orientation = 'vertical') {
   }
   ctx.fillStyle = '#ffffff'
   ctx.font = 'bold 22px Manrope, Arial, sans-serif'
-  ctx.fillText(SCHOOL.name.toUpperCase(), 32 + logoSize, header / 2 + 2)
+  ctx.fillText(wrapLines(ctx, SCHOOL.name.toUpperCase(), width - 50 - logoSize, 1)[0], 32 + logoSize, header / 2 + 2)
   ctx.font = '14px Manrope, Arial, sans-serif'
   ctx.fillText('Código de Asistencia', 32 + logoSize, header / 2 + 24)
   const qr = await loadImage(await QRCode.toDataURL(student.qrToken, qrOptions))
@@ -94,10 +101,10 @@ async function renderCard(student, orientation = 'vertical') {
 
   if (horizontal) {
     // QR on the left, student data on the right.
-    const qrSize = 196
+    const qrSize = 210
     const qrTop = header + (height - header - 26 - qrSize) / 2
     ctx.drawImage(qr, 26, qrTop, qrSize, qrSize)
-    const left = 250
+    const left = 254
     const textWidth = width - left - 24
     ctx.fillStyle = '#e8effc'
     ctx.font = 'bold 18px Manrope, Arial, sans-serif'
@@ -115,15 +122,15 @@ async function renderCard(student, orientation = 'vertical') {
     ctx.fillStyle = '#475569'
     wrapLines(ctx, place, textWidth, 2).forEach((line, index) => ctx.fillText(line, left, boxTop + boxHeight + 60 + index * 20))
   } else {
-    ctx.drawImage(qr, 70, 108, 220, 220)
+    ctx.drawImage(qr, (width - 220) / 2, 108, 220, 220)
     ctx.fillStyle = '#e8effc'
     ctx.beginPath()
-    ctx.roundRect(30, 346, 300, 40, 10)
+    ctx.roundRect(25, 346, width - 50, 40, 10)
     ctx.fill()
     ctx.fillStyle = '#0b1730'
     ctx.font = 'bold 17px Manrope, Arial, sans-serif'
     ctx.textAlign = 'center'
-    ctx.fillText(wrapLines(ctx, name, 280, 1)[0], width / 2, 372)
+    ctx.fillText(wrapLines(ctx, name, width - 70, 1)[0], width / 2, 372)
     ctx.font = '600 15px Manrope, Arial, sans-serif'
     ctx.fillText(`Código: ${student.code}`, width / 2, 414)
     ctx.font = '14px Manrope, Arial, sans-serif'
@@ -147,8 +154,8 @@ async function printCards(students, toast, orientation = 'vertical') {
   win.document.open()
   win.document.write(`<!DOCTYPE html><html><head><title>Códigos QR · ${SCHOOL.name}</title>
     <style>@page{size:A4;margin:10mm}body{margin:0;font-family:sans-serif}
-    .grid{display:grid;grid-template-columns:repeat(${orientation === 'horizontal' ? 2 : 3},1fr);gap:6mm}
-    img{width:100%;border:1px solid #cbd5e1;border-radius:4mm;break-inside:avoid}</style></head>
+    .grid{display:flex;flex-wrap:wrap;gap:5mm}
+    img{width:${CARD_MM[orientation].width}mm;height:${CARD_MM[orientation].height}mm;box-sizing:border-box;border:0.2mm solid #94a3b8;break-inside:avoid;page-break-inside:avoid}</style></head>
     <body><div class="grid">${images.map((src) => `<img src="${src}" alt="">`).join('')}</div>
     <script>window.onload=()=>{window.print()}</script></body></html>`)
   win.document.close()
@@ -326,7 +333,7 @@ function QrCard({ student, canEdit, busy, orientation, onOrientation, onDownload
           ))}
         </div>
       </div>
-      <div className={cn('mx-auto overflow-hidden rounded-2xl border border-border bg-white text-slate-900 shadow-lg', horizontal ? 'max-w-[440px]' : 'max-w-[280px]', !student.qrActive && 'opacity-50 grayscale')}>
+      <div className={cn('mx-auto flex flex-col overflow-hidden rounded-2xl border border-border bg-white text-slate-900 shadow-lg', horizontal ? 'aspect-[10/7] max-w-[420px]' : 'aspect-[7/10] max-w-[280px]', !student.qrActive && 'opacity-50 grayscale')}>
         <div className="flex items-center gap-3 bg-gradient-to-r from-[#0b1730] to-[#1e3a8a] px-4 py-3 text-white">
           <img src={schoolLogo} alt="" className="size-10 rounded-md bg-white object-contain p-0.5" />
           <div className="leading-tight">
@@ -351,8 +358,9 @@ function QrCard({ student, canEdit, busy, orientation, onOrientation, onDownload
             <p className="pb-3 text-center text-xs text-slate-500">{student.level} – {student.grade} Grado – Sección {student.section}</p>
           </>
         )}
-        <div className="h-3 bg-gradient-to-r from-[#0b1730] to-[#1e3a8a]" />
+        <div className="mt-auto h-3 shrink-0 bg-gradient-to-r from-[#0b1730] to-[#1e3a8a]" />
       </div>
+      <p className="text-center text-xs text-muted-foreground">Tamaño de impresión: {CARD_MM[orientation].width / 10} × {CARD_MM[orientation].height / 10} cm</p>
       {!student.qrActive && <p className="text-center text-xs font-semibold text-destructive">Este QR está desactivado: el lector lo rechazará.</p>}
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" onClick={onDownload} disabled={!student.qrActive}><Download /> Descargar QR (PNG)</Button>
