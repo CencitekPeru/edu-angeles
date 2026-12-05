@@ -26,6 +26,8 @@ import PsychologyReports from './pages/psychology/Reports'
 import PsychologyStudents from './pages/psychology/AttendedStudents'
 import { HistoryPage, IncidentsPage } from './pages/campus/Incidents'
 import { MaintenancePage, PartsPage } from './pages/campus/Maintenance'
+import TransfersPage from './pages/campus/Transfers'
+import LoansPage from './pages/campus/Loans'
 import { FixedHoursPage } from './pages/campus/Reports'
 import { ReportsPage } from './pages/campus/ReportsCenter'
 import AttendancePanel from './pages/attendance/AttendancePanel'
@@ -120,6 +122,8 @@ function Gate() {
             <Route path="/admin/mantenimiento/cronograma" element={<MaintenancePage mode="plan" />} />
             <Route path="/admin/mantenimiento/historial" element={<HistoryPage />} />
             <Route path="/admin/mantenimiento/repuestos" element={<PartsPage />} />
+            <Route path="/admin/traslados" element={<TransfersPage />} />
+            <Route path="/admin/prestamos" element={<LoansPage />} />
             <Route path="/admin/reportes" element={<ReportsPage />} />
             <Route path="/admin/asistencia" element={<AttendancePanel />} />
             <Route path="/admin/asistencia/escanear" element={<AttendanceScan />} />

@@ -44,6 +44,8 @@ import {
   MailOpen,
   FolderInput,
   BookMarked,
+  ArrowLeftRight,
+  Handshake,
 } from 'lucide-react'
 import { SCHOOL } from '../lib/school'
 import schoolLogo from '../assets/logo-colegio.jpg'
@@ -76,6 +78,8 @@ const adminNav = [
       { to: '/admin/inventario', label: 'Inventario', icon: Monitor, also: ['/admin/materiales', '/admin/catalogo', '/admin/bienes'] },
       { to: '/admin/incidencias', label: 'Incidencias', icon: AlertTriangle },
       { to: '/admin/mantenimiento', label: 'Mantenimiento', icon: Wrench },
+      { to: '/admin/traslados', label: 'Traslados y Movimientos', icon: ArrowLeftRight },
+      { to: '/admin/prestamos', label: 'Préstamos de bienes', icon: Handshake },
       { to: '/admin/reportes', label: 'Reportes', icon: BarChart3 },
     ],
   },

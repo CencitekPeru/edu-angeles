@@ -19,6 +19,8 @@ import { ensureGuardianMeetings, guardianMeetingsRouter } from './guardianMeetin
 import { classAttendanceRouter, ensureClassAttendance } from './classAttendance.js'
 import { ensureMesaPartes, mesaPartesRouter } from './mesaPartes.js'
 import { ensureMallas, mallasRouter } from './mallas.js'
+import { ensureTransfers, transfersRouter } from './transfers.js'
+import { ensureLoans, loansRouter } from './loans.js'
 import { initDb, mapNotification, mapRequest, mapUser, pool, resetAndSeed } from './db.js'
 import { EDITABLE_ROLES, permissionDiff, roleOriginal, customRoleList, isCustomRole, parseRoles, setCustomRoles, actionForRequest, apiAccessError, can, canSee, moduleForApi, parsePermissions, rolePermissions, setRolePermissions } from '../src/lib/accessModel.js'
 
@@ -64,6 +66,8 @@ app.use(guardianMeetingsRouter())
 app.use(classAttendanceRouter())
 app.use(mesaPartesRouter())
 app.use(mallasRouter())
+app.use(transfersRouter())
+app.use(loansRouter())
 app.use(adminRouter({
   // An imported dump may predate newer tables and columns: bring it up to the current structure.
   afterImport: async () => {
@@ -78,6 +82,8 @@ app.use(adminRouter({
     await ensureClassAttendance()
     await ensureMesaPartes()
     await ensureMallas()
+    await ensureTransfers()
+    await ensureLoans()
     await ensureRoles()
   },
 }))
@@ -669,6 +675,8 @@ if (process.env.NODE_ENV !== 'production') {
     await ensureClassAttendance()
     await ensureMesaPartes()
     await ensureMallas()
+    await ensureTransfers()
+    await ensureLoans()
     await ensureRoles()
     res.json({ ok: true })
   }))
@@ -720,6 +728,8 @@ initDb()
     await ensureClassAttendance()
     await ensureMesaPartes()
     await ensureMallas()
+    await ensureTransfers()
+    await ensureLoans()
     await ensureRoles()
     app.listen(config.port, '0.0.0.0', () => {
       console.log(`API de Nodo escuchando en el puerto ${config.port}`)

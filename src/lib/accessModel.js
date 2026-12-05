@@ -28,6 +28,8 @@ export const MODULES = [
   { key: 'inventario', label: 'Inventario y catálogos', group: 'Gestión Tecnológica', paths: ['/admin/inventario', '/admin/materiales', '/admin/catalogo', '/admin/bienes'], api: ['/api/equipment', '/api/materials', '/api/categories', '/api/places', '/api/patrimonial-codes', '/api/assets', '/api/documents', '/api/rooms'] },
   { key: 'incidencias', label: 'Incidencias', group: 'Gestión Tecnológica', paths: ['/admin/incidencias'], api: ['/api/incidents'] },
   { key: 'mantenimiento', label: 'Mantenimiento', group: 'Gestión Tecnológica', paths: ['/admin/mantenimiento'], api: ['/api/maintenance', '/api/parts'] },
+  { key: 'traslados', label: 'Traslados y movimientos', group: 'Gestión Tecnológica', paths: ['/admin/traslados'], api: ['/api/transfers'] },
+  { key: 'prestamos', label: 'Préstamos de bienes', group: 'Gestión Tecnológica', paths: ['/admin/prestamos'], api: ['/api/loans'] },
   { key: 'reportes', label: 'Reportes de bienes', group: 'Gestión Tecnológica', paths: ['/admin/reportes'], api: ['/api/reports'], privateRead: true, actions: ['view', 'export'] },
   { key: 'estudiantes', label: 'Estudiantes', group: 'Gestión Escolar', paths: ['/admin/estudiantes'], api: ['/api/students'], privateRead: true },
   { key: 'asistencia', label: 'Asistencia estudiantil', group: 'Gestión Escolar', paths: ['/admin/asistencia'], api: ['/api/attendance', '/api/justifications'], privateRead: true },

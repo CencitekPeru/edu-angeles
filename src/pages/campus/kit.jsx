@@ -162,6 +162,16 @@ export function Pill({ value, className }) {
     'Remitido a Dirección': 'brand',
     'En revisión': 'warn',
     'Por revisar': 'warn',
+    // Traslados
+    Completado: 'ok',
+    Rechazado: 'bad',
+    Borrador: 'neutral',
+    // Préstamos
+    'En préstamo': 'warn',
+    Devuelto: 'ok',
+    'Devuelto con observaciones': 'warn',
+    Disponible: 'ok',
+    'En traslado': 'neutral',
     Anulado: 'neutral',
   }
   const labels = {
