@@ -363,7 +363,7 @@ function StudentDialog({ student, onClose, onSaved, onTemplate, onImport }) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-h-[92vh] w-[96vw] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[92vh] w-[96vw] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>{isNew ? 'Registrar estudiante' : `Editar ${student.code}`}</DialogTitle>
           <DialogDescription>{isNew ? 'Se generará automáticamente su código y su QR de asistencia.' : 'Actualiza los datos de matrícula del estudiante.'}</DialogDescription>
@@ -383,7 +383,9 @@ function StudentDialog({ student, onClose, onSaved, onTemplate, onImport }) {
               </div>
             )}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid content-start gap-4">
+          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <h3 className="text-sm font-bold text-primary sm:col-span-2 lg:col-span-3">Datos del estudiante</h3>
             <FilterLabel label="Apellidos *"><Input {...field('lastNames')} required /></FilterLabel>
             <FilterLabel label="Nombres *"><Input {...field('firstNames')} required /></FilterLabel>
             <FilterLabel label="DNI"><Input value={form.dni} onChange={(event) => setForm({ ...form, dni: event.target.value.replace(/\D/g, '').slice(0, 8) })} inputMode="numeric" maxLength={8} pattern="\d{8}" title="8 dígitos" /></FilterLabel>
@@ -401,6 +403,9 @@ function StudentDialog({ student, onClose, onSaved, onTemplate, onImport }) {
             <FilterLabel label="Turno">
               <Select value={form.shift || ''} onChange={(shift) => setForm({ ...form, shift })} options={[{ value: '', label: 'Seleccione' }, ...SHIFTS.map((value) => ({ value, label: value }))]} />
             </FilterLabel>
+          </section>
+          <section className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-3">
+            <h3 className="text-sm font-bold text-primary sm:col-span-2 lg:col-span-3">Datos del apoderado</h3>
             <FilterLabel label="Apoderado (nombre)"><Input {...field('guardian')} /></FilterLabel>
             <FilterLabel label="Parentesco">
               <Select value={form.guardianRelationship || ''} onChange={(guardianRelationship) => setForm({ ...form, guardianRelationship })} options={[{ value: '', label: 'Seleccione' }, ...RELATIONSHIPS.map((value) => ({ value, label: value }))]} />
@@ -408,8 +413,9 @@ function StudentDialog({ student, onClose, onSaved, onTemplate, onImport }) {
             <FilterLabel label="DNI del apoderado"><Input value={form.guardianDni} onChange={(event) => setForm({ ...form, guardianDni: event.target.value.replace(/\D/g, '').slice(0, 8) })} inputMode="numeric" maxLength={8} pattern="\d{8}" title="8 dígitos" placeholder="Para el Portal de Padres" /></FilterLabel>
             <FilterLabel label="Teléfono del apoderado"><Input {...field('phone')} inputMode="tel" /></FilterLabel>
             <FilterLabel label="Teléfono alternativo"><Input value={form.phoneAlt || ''} onChange={(event) => setForm({ ...form, phoneAlt: event.target.value })} inputMode="tel" /></FilterLabel>
-            <FilterLabel label="Correo del apoderado" className="sm:col-span-2"><Input type="email" value={form.guardianEmail || ''} onChange={(event) => setForm({ ...form, guardianEmail: event.target.value })} placeholder="correo@ejemplo.com" maxLength={120} /></FilterLabel>
-            <p className="text-xs text-muted-foreground sm:col-span-2">Con el DNI del apoderado se habilita su acceso al Portal de Padres: ingresará solo con ese DNI para consultar la asistencia.</p>
+            <FilterLabel label="Correo del apoderado"><Input type="email" value={form.guardianEmail || ''} onChange={(event) => setForm({ ...form, guardianEmail: event.target.value })} placeholder="correo@ejemplo.com" maxLength={120} /></FilterLabel>
+            <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">Con el DNI del apoderado se habilita su acceso al Portal de Padres: ingresará solo con ese DNI para consultar la asistencia.</p>
+          </section>
           </div>
           <DialogFooter className="sm:col-span-2">
             <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
