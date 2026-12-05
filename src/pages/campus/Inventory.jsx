@@ -121,16 +121,16 @@ function EquipmentDetail({ row, onClose, onEdit }) {
   const accessories = (row.accessories || []).filter((item) => item.included)
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+      <DialogContent className="max-h-[94vh] w-[96vw] overflow-y-auto sm:max-w-6xl">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-3">{row.name} <Pill value={row.operationalState} /></DialogTitle>
           <DialogDescription>{row.code} · COD MINEDU {row.patrimonial || '—'}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-5 md:grid-cols-[220px_1fr]">
+        <div className="grid gap-6 md:grid-cols-[260px_1fr]">
           <div className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-border bg-slate-50 dark:bg-muted">
             {photo ? <img src={photo} alt={row.name} className="size-full object-contain" /> : <Monitor className="size-12 text-muted-foreground/40" />}
           </div>
-          <div className="grid gap-x-6 sm:grid-cols-2">
+          <div className="grid gap-x-8 sm:grid-cols-2">
             <dl>
               <Detail label="Nivel" value={row.level} />
               <Detail label="Categoría" value={row.category} />

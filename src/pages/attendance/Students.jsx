@@ -3,6 +3,7 @@ import {
   Download,
   Eye,
   FileSpreadsheet,
+  FileText,
   Filter,
   GraduationCap,
   Info,
@@ -18,7 +19,7 @@ import { api, upload } from '../../lib/api'
 import { useApp } from '../../context/AppContext'
 import { useCan } from '../../lib/permissions'
 import { canSee } from '../../lib/accessModel'
-import { exportTableXlsx } from '../../lib/exporters'
+import { exportTablePdf, exportTableXlsx } from '../../lib/exporters'
 import { PageHeader, StatCard } from '../campus/kit'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -161,6 +162,28 @@ export default function StudentsPage() {
     }).then(() => toast('Estudiantes exportados a Excel.')).catch(() => toast('No se pudo exportar el archivo.', 'bad'))
   }
 
+  /** List in PDF: code, surnames, names, level, grade and section. Uses the selected students, or else the filtered list. */
+  function exportPdf() {
+    const chosen = selected.length ? students.filter((item) => selected.includes(item.id)) : students
+    if (!chosen.length) return toast('No hay estudiantes para imprimir.', 'bad')
+    const applied = [
+      filters.q.trim() && `Búsqueda: «${filters.q.trim()}»`,
+      filters.level && `Nivel: ${filters.level}`,
+      filters.grade && `Grado: ${filters.grade}`,
+      filters.section && `Sección: ${filters.section}`,
+    ].filter(Boolean)
+    const subtitle = selected.length ? `${chosen.length} estudiante(s) seleccionado(s)` : applied.length ? `Filtros: ${applied.join(' · ')}` : 'Todos los estudiantes activos'
+    exportTablePdf({
+      title: 'Relación de estudiantes',
+      subtitle,
+      summary: [['Estudiantes', chosen.length], ['Primaria', chosen.filter((item) => item.level === 'Primaria').length], ['Secundaria', chosen.filter((item) => item.level === 'Secundaria').length]],
+      headers: ['N.°', 'Código', 'Apellidos', 'Nombres', 'Nivel', 'Grado', 'Sección'],
+      rows: chosen.map((item, index) => [String(index + 1).padStart(3, '0'), item.code, item.lastNames, item.firstNames, item.level, item.grade, item.section]),
+      fontSize: 9,
+      columnStyles: { 0: { cellWidth: 14, halign: 'center' }, 1: { cellWidth: 24 }, 4: { cellWidth: 26 }, 5: { cellWidth: 18, halign: 'center' }, 6: { cellWidth: 18, halign: 'center' } },
+    }).then(() => toast('PDF de estudiantes generado.')).catch(() => toast('No se pudo generar el PDF.', 'bad'))
+  }
+
   async function getTemplate() {
     try {
       await downloadTemplate()
@@ -182,6 +205,7 @@ export default function StudentsPage() {
           <>
             <DateChip prefix="Hoy: " />
             <Button type="button" variant="outline" onClick={exportData}><FileSpreadsheet className="text-[#3f7d5c]" /> Exportar Excel</Button>
+            <Button type="button" variant="outline" onClick={exportPdf} title="Código, apellidos, nombres, nivel, grado y sección"><FileText className="text-[#b4413c]" /> Imprimir PDF{selected.length ? ` (${selected.length})` : ''}</Button>
             {canEdit && <Button type="button" variant="outline" onClick={getTemplate}><Download /> Descargar plantilla</Button>}
             {canEdit && <Button type="button" variant="outline" onClick={() => setImportOpen(true)}><Upload /> Importar (Excel)</Button>}
             {canEdit && <Button type="button" onClick={() => setEditing(EMPTY)}><UserPlus /> Registrar estudiante</Button>}
