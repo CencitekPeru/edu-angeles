@@ -179,6 +179,8 @@ export default function QrCodesPage() {
   }
 
   const active = current ? students.find((item) => item.id === current.id) || current : students[0]
+  // The eye opens the card in a dialog: the side panel can be below the table, out of sight.
+  const [viewing, setViewing] = useState(false)
 
   async function act(action) {
     if (!active) return
@@ -271,7 +273,7 @@ export default function QrCodesPage() {
                       </span>
                     </td>
                     <td className={td}>
-                      <button type="button" onClick={() => setCurrent(student)} className="flex size-8 items-center justify-center rounded-full border border-border bg-card text-primary hover:bg-muted" aria-label={`Ver QR de ${student.fullName}`}><Eye className="size-4" /></button>
+                      <button type="button" onClick={() => { setCurrent(student); setViewing(true) }} className="flex size-8 items-center justify-center rounded-full border border-border bg-card text-primary hover:bg-muted" aria-label={`Ver QR de ${student.fullName}`}><Eye className="size-4" /></button>
                     </td>
                   </tr>
                 ))}
@@ -290,6 +292,16 @@ export default function QrCodesPage() {
           )}
         </Panel>
       </div>
+
+      <Dialog open={viewing && Boolean(active)} onOpenChange={setViewing}>
+        <DialogContent className="max-h-[94vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><QrCode className="size-5 text-primary" /> Código QR del estudiante</DialogTitle>
+            <DialogDescription>{active ? `${active.code} · ${active.fullName}` : ''}</DialogDescription>
+          </DialogHeader>
+          {active && <QrCard student={active} canEdit={canEdit} busy={busy} orientation={orientation} onOrientation={setOrientation} onDownload={download} onPrint={() => printCards([active], toast, orientation)} onAction={act} />}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={confirmMass} onOpenChange={setConfirmMass}>
         <DialogContent className="sm:max-w-md">
