@@ -111,6 +111,14 @@ function Detail({ label, value }) {
   )
 }
 
+/** «Cargador (Lenovo 65 W); Mouse (inalámbrico)»: the accessories included with an item, for exports. */
+function accessoriesText(row) {
+  return (row.accessories || []).filter((item) => item.included).map((item) => {
+    const detail = [[item.brand, item.model].filter(Boolean).join(' '), item.notes].filter(Boolean).join(', ')
+    return detail ? `${item.name} (${detail})` : item.name
+  }).join('; ')
+}
+
 function EquipmentDetail({ row, onClose, onEdit }) {
   const [photo, setPhoto] = useState(null)
   useEffect(() => {
@@ -274,12 +282,13 @@ export function EquipmentPage() {
       title: 'Inventario de bienes tecnológicos',
       subtitle: applied.length ? `Filtros: ${applied.join(' · ')}` : 'Todos los bienes registrados',
       summary: [['Registros', visible.length], ['Operativos', count('Operativo')], ['Con fallas', count('Con fallas')], ['Inoperativos', count('Inoperativo')]],
-      headers: ['Código patrimonial', 'Código interno', 'Denominación', 'Nivel', 'Categoría', 'Tipo', 'Marca', 'Modelo', 'N.° de serie', 'Dirección MAC', 'Procesador', 'Memoria RAM', 'Almacenamiento', 'Sistema operativo', 'Ubicación', 'Responsable', 'Estado físico', 'Estado operativo', 'Fecha de registro'],
-      widths: [18, 14, 30, 12, 18, 14, 14, 16, 18, 18, 20, 12, 16, 18, 24, 24, 13, 15, 14],
+      headers: ['Código patrimonial', 'Código interno', 'Denominación', 'Nivel', 'Categoría', 'Tipo', 'Marca', 'Modelo', 'N.° de serie', 'Dirección MAC', 'Procesador', 'Memoria RAM', 'Almacenamiento', 'Sistema operativo', 'Ubicación', 'Responsable', 'Estado físico', 'Estado operativo', 'Fecha de registro', 'Accesorios', 'Observaciones'],
+      widths: [18, 14, 30, 12, 18, 14, 14, 16, 18, 18, 20, 12, 16, 18, 24, 24, 13, 15, 14, 40, 40],
       rows: visible.map((row) => [
         row.patrimonial || '—', row.code || '—', row.name, row.level || '—', row.category || '—', row.type || '—', row.brand || '—', row.model || '—',
         row.serial || '—', row.mac || '—', row.processor || '—', row.ram || '—', row.storage || '—', row.os || '—',
         [row.place, row.placeDetail].filter(Boolean).join(' · ') || 'Sin asignar', row.responsible || '—', row.physicalState || '—', row.operationalState || '—', row.registeredOn || '—',
+        accessoriesText(row) || '—', row.notes || '—',
       ]),
     }).then(() => toast('Inventario exportado a Excel.')).catch(() => toast('No se pudo exportar el archivo.', 'bad'))
   }

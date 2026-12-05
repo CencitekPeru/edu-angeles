@@ -206,8 +206,6 @@ export default function StudentsPage() {
             <DateChip prefix="Hoy: " />
             <Button type="button" variant="outline" onClick={exportData}><FileSpreadsheet className="text-[#3f7d5c]" /> Exportar Excel</Button>
             <Button type="button" variant="outline" onClick={exportPdf} title="Código, apellidos, nombres, nivel, grado y sección"><FileText className="text-[#b4413c]" /> Imprimir PDF{selected.length ? ` (${selected.length})` : ''}</Button>
-            {canEdit && <Button type="button" variant="outline" onClick={getTemplate}><Download /> Descargar plantilla</Button>}
-            {canEdit && <Button type="button" variant="outline" onClick={() => setImportOpen(true)}><Upload /> Importar (Excel)</Button>}
             {canEdit && <Button type="button" onClick={() => setEditing(EMPTY)}><UserPlus /> Registrar estudiante</Button>}
           </>
         }
@@ -294,7 +292,8 @@ export default function StudentsPage() {
         <Pager {...pager} label="estudiantes" />
       </div>
 
-      {editing && <StudentDialog student={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload() }} />}
+      {editing && <StudentDialog student={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload() }}
+        onTemplate={getTemplate} onImport={() => { setEditing(null); setImportOpen(true) }} />}
       {viewing && <StudentView student={viewing} onClose={() => setViewing(null)} />}
       {importOpen && <ImportDialog onClose={() => setImportOpen(false)} onDone={reload} />}
 
@@ -324,7 +323,7 @@ export function IconButton({ label, onClick, className, children }) {
   )
 }
 
-function StudentDialog({ student, onClose, onSaved }) {
+function StudentDialog({ student, onClose, onSaved, onTemplate, onImport }) {
   const { toast } = useApp()
   const [form, setForm] = useState({ ...EMPTY, ...student })
   const [photo, setPhoto] = useState(null)
@@ -364,18 +363,25 @@ function StudentDialog({ student, onClose, onSaved }) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[92vh] w-[96vw] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{isNew ? 'Registrar estudiante' : `Editar ${student.code}`}</DialogTitle>
           <DialogDescription>{isNew ? 'Se generará automáticamente su código y su QR de asistencia.' : 'Actualiza los datos de matrícula del estudiante.'}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={save} className="grid gap-4 sm:grid-cols-[140px_1fr]">
-          <div className="flex flex-col items-center gap-2">
+        <form onSubmit={save} className="grid gap-6 sm:grid-cols-[190px_1fr]">
+          <div className="flex min-w-0 flex-col items-center gap-2">
             {preview ? <img src={preview} alt="" className="size-32 rounded-xl object-cover" /> : <StudentPhoto student={null} size="size-32" />}
             <label className="cursor-pointer text-xs font-semibold text-primary hover:underline">
               {preview ? 'Cambiar foto' : 'Agregar foto'}
               <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => setPhoto(event.target.files?.[0] || null)} />
             </label>
+            {isNew && onImport && (
+              <div className="mt-4 grid w-full gap-2 rounded-lg border border-border bg-slate-50 p-3 dark:bg-muted/40">
+                <p className="text-center text-xs leading-snug text-muted-foreground">¿Varios estudiantes? Regístralos desde Excel.</p>
+                <Button type="button" variant="outline" size="sm" className="h-auto w-full justify-start whitespace-normal px-2.5 py-1.5 text-left text-xs" onClick={onTemplate}><Download className="shrink-0" /> Descargar plantilla</Button>
+                <Button type="button" variant="outline" size="sm" className="h-auto w-full justify-start whitespace-normal px-2.5 py-1.5 text-left text-xs" onClick={onImport}><Upload className="shrink-0" /> Importar (Excel)</Button>
+              </div>
+            )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <FilterLabel label="Apellidos *"><Input {...field('lastNames')} required /></FilterLabel>
