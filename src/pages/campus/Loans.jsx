@@ -197,7 +197,6 @@ function Label({ text, required, className, children }) {
 /** «Registrar préstamo»: teacher, items with their series, condition and accessories, and the schedule. */
 function LoanForm({ onClose, onSaved }) {
   const { toast, users } = useApp()
-  const [teacherQuery, setTeacherQuery] = useState('')
   const [form, setForm] = useState(() => {
     const now = limaNow()
     const due = new Date(Date.now() + 2 * 3600 * 1000)
@@ -210,7 +209,6 @@ function LoanForm({ onClose, onSaved }) {
   const [saving, setSaving] = useState(false)
   const set = (patch) => setForm((current) => ({ ...current, ...patch }))
   const teachers = useMemo(() => users.filter((user) => user.role === 'teacher' && user.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'es')), [users])
-  const shownTeachers = teachers.filter((teacher) => !teacherQuery.trim() || `${teacher.name} ${teacher.dni || ''} ${teacher.subject || ''}`.toLowerCase().includes(teacherQuery.trim().toLowerCase()))
 
   useEffect(() => { api('/api/loans/available').then((result) => { if (result.ok) setInventory(result.items) }) }, [])
   const updateLine = (key, patch) => setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)))
@@ -243,10 +241,7 @@ function LoanForm({ onClose, onSaved }) {
         <form id="loan-form" onSubmit={save} className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[#f7f8fa] p-5 dark:bg-background">
           <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
             <FormSection icon={UserRound} title="Docente">
-              <div className="grid gap-2">
-                <span className="relative"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-8" placeholder="Buscar docente por nombre, DNI o área…" value={teacherQuery} onChange={(event) => setTeacherQuery(event.target.value)} /></span>
-                <Select value={form.teacherId} onChange={(teacherId) => set({ teacherId })} aria-label="Docente" options={[{ value: '', label: shownTeachers.length ? 'Seleccione el docente' : 'Ningún docente coincide' }, ...shownTeachers.map((teacher) => ({ value: String(teacher.id), label: `${teacher.name}${teacher.subject ? ` · ${teacher.subject}` : ''}` }))]} />
-              </div>
+              <TeacherSearch teachers={teachers} value={form.teacherId} onChange={(teacherId) => set({ teacherId })} />
             </FormSection>
             <FormSection icon={CalendarClock} title="Horario del préstamo">
               <div className="grid gap-3 sm:grid-cols-2">
@@ -313,6 +308,62 @@ function LoanForm({ onClose, onSaved }) {
           }} />}
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Teacher search: results appear while typing; a click selects the teacher. */
+function TeacherSearch({ teachers, value, onChange }) {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const selected = teachers.find((teacher) => String(teacher.id) === String(value))
+  // Search ignores accents and case: «maria» finds «María».
+  const plain = (text) => String(text || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+  const term = plain(query.trim())
+  const results = (term ? teachers.filter((teacher) => plain(`${teacher.name} ${teacher.dni || ''} ${teacher.subject || ''}`).includes(term)) : teachers).slice(0, 8)
+  const choose = (teacher) => { onChange(String(teacher.id)); setQuery(''); setOpen(false) }
+
+  if (selected) {
+    return (
+      <div className="flex items-center gap-3 rounded-lg border border-primary/40 bg-[#f2f5fb] px-3 py-2 dark:bg-blue-500/10">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{selected.name.split(' ').slice(0, 2).map((word) => word[0]).join('')}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold">{selected.name}</p>
+          <p className="truncate text-xs text-muted-foreground">{[selected.dni && `DNI ${selected.dni}`, selected.subject].filter(Boolean).join(' · ') || 'Docente'}</p>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={() => onChange('')}>Cambiar</Button>
+      </div>
+    )
+  }
+  return (
+    <div className="relative">
+      <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input className="pl-8" placeholder="Escribe el nombre, DNI o área del docente…" value={query} autoComplete="off"
+        role="combobox" aria-expanded={open} aria-controls="loan-teacher-results"
+        onChange={(event) => { setQuery(event.target.value); setOpen(true); setActive(0) }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); setActive((index) => Math.min(index + 1, results.length - 1)) }
+          if (event.key === 'ArrowUp') { event.preventDefault(); setActive((index) => Math.max(index - 1, 0)) }
+          if (event.key === 'Enter' && open && results[active]) { event.preventDefault(); choose(results[active]) }
+          if (event.key === 'Escape') setOpen(false)
+        }} />
+      {open && (
+        <ul id="loan-teacher-results" role="listbox" className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-border bg-card py-1 shadow-lg">
+          {results.map((teacher, index) => (
+            <li key={teacher.id} role="option" aria-selected={index === active}>
+              <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => choose(teacher)} onMouseEnter={() => setActive(index)}
+                className={cn('flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm', index === active ? 'bg-muted' : 'hover:bg-muted/60')}>
+                <UserRound className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{teacher.name}</span><span className="block truncate text-xs text-muted-foreground">{[teacher.dni && `DNI ${teacher.dni}`, teacher.subject].filter(Boolean).join(' · ')}</span></span>
+              </button>
+            </li>
+          ))}
+          {!results.length && <li className="px-3 py-3 text-sm text-muted-foreground">Ningún docente coincide con «{query}».</li>}
+        </ul>
+      )}
+    </div>
   )
 }
 
