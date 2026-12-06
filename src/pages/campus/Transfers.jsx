@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ArrowLeftRight, ArrowRight, Box, ClipboardCheck, Download, MoreVertical, Building2, CalendarDays, Check, CheckCircle2, Clock, Eraser, Eye, FileText, ListChecks, MapPin, Monitor,
-  Pencil, Plus, Printer, Save, Search, Trash2, Truck, X,
+  ArrowLeftRight, ArrowRight, Box, ClipboardCheck, Download, MoreVertical, Building2, CalendarDays, Check, CheckCircle2, Eraser, Eye, FileText, ListChecks, MapPin, Monitor,
+  Pencil, Plus, Printer, Save, Search, Trash2, X,
 } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import { useCan } from '../../lib/permissions'
@@ -19,14 +19,12 @@ import { Pager, Select, todayLima, usePaged } from '../attendance/shared'
 const TYPE_LABEL = { interno: 'Interno', sedes: 'Entre Sedes' }
 const TABS = [
   { key: '', label: 'Traslados registrados', icon: ListChecks },
-  { key: 'En proceso', label: 'En proceso', icon: Truck },
   { key: 'Completado', label: 'Completados', icon: CheckCircle2 },
   { key: 'Borrador', label: 'Borradores', icon: Pencil },
 ]
 /** Banner of each tab: what the list shows. */
 const TAB_INFO = {
   '': { icon: ListChecks, title: 'Traslados registrados', text: 'Todos los traslados enviados, en cualquier estado.' },
-  'En proceso': { icon: Truck, title: 'Traslados en proceso', text: 'Traslados aprobados que se encuentran en ejecución (traslado físico y/o recepción en el destino).' },
   Completado: { icon: CheckCircle2, title: 'Traslados completados', text: 'Traslados ejecutados y finalizados: los bienes se recepcionaron en el destino y el inventario ya refleja su nueva ubicación. Cada uno conserva su historial y su constancia.' },
   Borrador: { icon: Pencil, title: 'Borradores', text: 'Traslados guardados que aún no se envían a aprobación.' },
 }
@@ -129,23 +127,21 @@ export default function TransfersPage() {
         actions={canEdit && <Button type="button" onClick={() => setForm({ type: 'interno' })}><Plus /> Registrar traslado</Button>} />
 
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard icon={ArrowLeftRight} value={transfers.filter((item) => item.status !== 'Borrador').length} label="Traslados registrados" hint={count('Borrador') ? `${count('Borrador')} borrador(es)` : undefined} onClick={() => setTab('')} />
         <StatCard tone="green" icon={CheckCircle2} value={count('Completado')} label="Completados" onClick={() => setTab('Completado')} />
-        <StatCard tone="amber" icon={Clock} value={count('En proceso')} label="En proceso" onClick={() => setTab('En proceso')} />
       </div>
 
       <section className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div className="flex flex-wrap gap-1 border-b border-border px-3">
           {TABS.map((item) => {
             const total = item.key ? count(item.key) : transfers.filter((entry) => entry.status !== 'Borrador').length
-            const urgent = ['Pendiente', 'En proceso'].includes(item.key) && total > 0
             return (
               <button key={item.key || 'all'} type="button" onClick={() => setTab(item.key)} aria-current={tab === item.key ? 'page' : undefined}
                 className={cn('-mb-px flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors', tab === item.key ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
                 <item.icon className="size-4" /> {item.label}
-                {(urgent || (item.key && total > 0)) && (
-                  <span className={cn('min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5', urgent ? 'bg-[#b4413c] text-white' : 'bg-slate-100 text-muted-foreground dark:bg-muted')}>{total}</span>
+                {item.key && total > 0 && (
+                  <span className="min-w-5 rounded-full bg-slate-100 px-1.5 text-center text-[11px] font-bold leading-5 text-muted-foreground dark:bg-muted">{total}</span>
                 )}
               </button>
             )
@@ -188,7 +184,7 @@ export default function TransfersPage() {
               <thead className="bg-slate-50 text-xs text-foreground/75 dark:bg-muted/40">
                 <tr>{(done
                   ? ['N.° Traslado', 'Tipo', 'Origen', '', 'Destino', 'Bienes (cant.)', 'Fecha del traslado', 'Fecha de recepción', 'Recibido por', 'Estado', 'Acciones']
-                  : ['N.° Traslado', 'Tipo', 'Origen', '', 'Destino', 'Bienes (cant.)', 'Motivo', tab === 'En proceso' ? 'Fecha inicio' : 'Fecha', 'Estado', 'Acciones']).map((label, index) => (
+                  : ['N.° Traslado', 'Tipo', 'Origen', '', 'Destino', 'Bienes (cant.)', 'Motivo', 'Fecha', 'Estado', 'Acciones']).map((label, index) => (
                   <th key={index} className={cn('px-3 py-2.5 text-left font-bold whitespace-nowrap', label === 'Acciones' && 'text-center')}>{label}</th>
                 ))}</tr>
               </thead>
