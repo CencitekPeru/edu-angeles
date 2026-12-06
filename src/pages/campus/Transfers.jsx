@@ -19,7 +19,6 @@ import { Pager, Select, todayLima, usePaged } from '../attendance/shared'
 const TYPE_LABEL = { interno: 'Interno', sedes: 'Entre Sedes' }
 const TABS = [
   { key: '', label: 'Traslados registrados', icon: ListChecks },
-  { key: 'Pendiente', label: 'Pendientes de aprobación', icon: Clock },
   { key: 'En proceso', label: 'En proceso', icon: Truck },
   { key: 'Completado', label: 'Completados', icon: CheckCircle2 },
   { key: 'Borrador', label: 'Borradores', icon: Pencil },
@@ -27,7 +26,6 @@ const TABS = [
 /** Banner of each tab: what the list shows. */
 const TAB_INFO = {
   '': { icon: ListChecks, title: 'Traslados registrados', text: 'Todos los traslados enviados, en cualquier estado.' },
-  Pendiente: { icon: Clock, title: 'Pendientes de aprobación', text: 'Traslados registrados que esperan ser aprobados o rechazados.' },
   'En proceso': { icon: Truck, title: 'Traslados en proceso', text: 'Traslados aprobados que se encuentran en ejecución (traslado físico y/o recepción en el destino).' },
   Completado: { icon: CheckCircle2, title: 'Traslados completados', text: 'Traslados ejecutados y finalizados: los bienes se recepcionaron en el destino y el inventario ya refleja su nueva ubicación. Cada uno conserva su historial y su constancia.' },
   Borrador: { icon: Pencil, title: 'Borradores', text: 'Traslados guardados que aún no se envían a aprobación.' },
@@ -135,7 +133,6 @@ export default function TransfersPage() {
         <StatCard icon={ArrowLeftRight} value={transfers.filter((item) => item.status !== 'Borrador').length} label="Traslados registrados" hint={count('Borrador') ? `${count('Borrador')} borrador(es)` : undefined} onClick={() => setTab('')} />
         <StatCard tone="green" icon={CheckCircle2} value={count('Completado')} label="Completados" onClick={() => setTab('Completado')} />
         <StatCard tone="amber" icon={Clock} value={count('En proceso')} label="En proceso" onClick={() => setTab('En proceso')} />
-        <StatCard icon={FileText} value={count('Pendiente')} label="Pendientes de aprobación" onClick={() => setTab('Pendiente')} />
       </div>
 
       <section className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
@@ -234,7 +231,7 @@ export default function TransfersPage() {
         <Pager {...pager} label="registros" />
       </section>
 
-      {form && <TransferForm item={form.item} initialType={form.type} sedes={data.sedes} onClose={() => setForm(null)} onSaved={(draft) => { setForm(null); setTab(draft ? 'Borrador' : 'Pendiente'); load() }} />}
+      {form && <TransferForm item={form.item} initialType={form.type} sedes={data.sedes} onClose={() => setForm(null)} onSaved={(draft) => { setForm(null); setTab(draft ? 'Borrador' : ''); load() }} />}
       {viewing && <DetailDialog item={current(viewing)} canEdit={canEdit} busy={busy} onClose={() => setViewing(null)} onApprove={approve} onReject={(item) => setRejecting(item)} onComplete={(item) => { setViewing(null); setReceiving(item) }} onDelete={remove} onCertificate={certificate} onEdit={(item) => { setViewing(null); setForm({ item }) }} />}
       {receiving && <ReceiveDialog item={current(receiving)} busy={busy === `c${receiving.id}`} onClose={() => setReceiving(null)} onConfirm={async (reception) => { if (await complete(receiving, reception)) setReceiving(null) }} />}
       {rejecting && <RejectDialog item={rejecting} onClose={() => setRejecting(null)} onDone={async (note) => {
