@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ArrowLeftRight, ArrowRight, Box, ClipboardCheck, Download, MoreVertical, Building2, CalendarDays, Check, CheckCircle2, Eraser, Eye, FileText, ListChecks, MapPin, Monitor,
+  ArrowLeftRight, ArrowRight, Box, ClipboardCheck, Download, MoreVertical, Building2, CalendarDays, Check, Eraser, Eye, FileText, ListChecks, MapPin, Monitor,
   Pencil, Plus, Printer, Save, Search, Trash2, X,
 } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
@@ -19,13 +19,11 @@ import { Pager, Select, todayLima, usePaged } from '../attendance/shared'
 const TYPE_LABEL = { interno: 'Interno', sedes: 'Entre Sedes' }
 const TABS = [
   { key: '', label: 'Traslados registrados', icon: ListChecks },
-  { key: 'Completado', label: 'Completados', icon: CheckCircle2 },
   { key: 'Borrador', label: 'Borradores', icon: Pencil },
 ]
 /** Banner of each tab: what the list shows. */
 const TAB_INFO = {
   '': { icon: ListChecks, title: 'Traslados registrados', text: 'Todos los traslados enviados, en cualquier estado.' },
-  Completado: { icon: CheckCircle2, title: 'Traslados completados', text: 'Traslados ejecutados y finalizados: los bienes se recepcionaron en el destino y el inventario ya refleja su nueva ubicación. Cada uno conserva su historial y su constancia.' },
   Borrador: { icon: Pencil, title: 'Borradores', text: 'Traslados guardados que aún no se envían a aprobación.' },
 }
 const dmy = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—')
@@ -88,8 +86,6 @@ export default function TransfersPage() {
     && (!filters.to || item.date <= filters.to)
     && (!term || `${item.code} ${item.reason} ${item.items.map((entry) => `${entry.code} ${entry.name}`).join(' ')}`.toLowerCase().includes(term)))
   const { rows, pager } = usePaged(visible, 10)
-  // «Completados»: finished transfers, with reception data and the certificate.
-  const done = tab === 'Completado'
   const current = (item) => (item ? transfers.find((entry) => entry.id === item.id) || item : null)
 
   async function run(key, path, body, message) {
@@ -127,9 +123,8 @@ export default function TransfersPage() {
         actions={canEdit && <Button type="button" onClick={() => setForm({ type: 'interno' })}><Plus /> Registrar traslado</Button>} />
 
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4">
         <StatCard icon={ArrowLeftRight} value={transfers.filter((item) => item.status !== 'Borrador').length} label="Traslados registrados" hint={count('Borrador') ? `${count('Borrador')} borrador(es)` : undefined} onClick={() => setTab('')} />
-        <StatCard tone="green" icon={CheckCircle2} value={count('Completado')} label="Completados" onClick={() => setTab('Completado')} />
       </div>
 
       <section className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
@@ -182,9 +177,7 @@ export default function TransfersPage() {
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-xs text-foreground/75 dark:bg-muted/40">
-                <tr>{(done
-                  ? ['N.° Traslado', 'Tipo', 'Origen', '', 'Destino', 'Bienes (cant.)', 'Fecha del traslado', 'Fecha de recepción', 'Recibido por', 'Estado', 'Acciones']
-                  : ['N.° Traslado', 'Tipo', 'Origen', '', 'Destino', 'Bienes (cant.)', 'Motivo', 'Fecha', 'Estado', 'Acciones']).map((label, index) => (
+                <tr>{['N.° Traslado', 'Tipo', 'Origen', '', 'Destino', 'Bienes (cant.)', 'Motivo', 'Fecha del traslado', 'Fecha de recepción', 'Recibido por / conformidad', 'Estado', 'Acciones'].map((label, index) => (
                   <th key={index} className={cn('px-3 py-2.5 text-left font-bold whitespace-nowrap', label === 'Acciones' && 'text-center')}>{label}</th>
                 ))}</tr>
               </thead>
@@ -197,18 +190,10 @@ export default function TransfersPage() {
                     <td className="px-1 py-2.5"><ArrowRight className="size-4 text-foreground/70" /></td>
                     <td className="px-3 py-2.5"><Place sede={item.destSede} place={item.destPlace} /></td>
                     <td className="px-3 py-2.5"><ItemsCell items={item.items} /></td>
-                    {done ? (
-                      <>
-                        <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{dmy(item.date)}</td>
-                        <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{dateTime(item.completedAt)}</td>
-                        <td className="px-3 py-2.5"><span className="block max-w-40 leading-tight">{item.receivedName || '—'}{item.conformity && <span className={cn('block text-xs', item.conformity === 'Conforme' ? 'text-[#2f6447]' : 'text-[#8a5a12]')}>{item.conformity}</span>}</span></td>
-                      </>
-                    ) : (
-                      <>
-                        <td className="px-3 py-2.5"><span className="block max-w-48 leading-tight" title={item.reason}>{item.reason || '—'}</span></td>
-                        <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{dmy(item.date)}</td>
-                      </>
-                    )}
+                    <td className="px-3 py-2.5"><span className="block max-w-48 leading-tight" title={item.reason}>{item.reason || '—'}</span></td>
+                    <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{dmy(item.date)}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{dateTime(item.completedAt)}</td>
+                    <td className="px-3 py-2.5"><span className="block max-w-40 leading-tight">{item.receivedName || '—'}{item.receivedRole && <span className="block text-xs text-muted-foreground">{item.receivedRole}</span>}{item.conformity && <span className={cn('block text-xs', item.conformity === 'Conforme' ? 'text-[#2f6447]' : 'text-[#8a5a12]')}>{item.conformity}</span>}</span></td>
                     <td className="px-3 py-2.5"><Pill value={item.status} /></td>
                     <td className="px-3 py-2.5">
                       <span className="flex items-center justify-end gap-1.5">
@@ -219,7 +204,7 @@ export default function TransfersPage() {
                     </td>
                   </tr>
                 ))}
-                {!rows.length && <tr><td colSpan={done ? 11 : 10} className="px-4 py-10 text-center text-muted-foreground">{loading ? 'Cargando…' : 'No hay traslados con estos filtros.'}</td></tr>}
+                {!rows.length && <tr><td colSpan={12} className="px-4 py-10 text-center text-muted-foreground">{loading ? 'Cargando…' : 'No hay traslados con estos filtros.'}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -672,7 +657,9 @@ function DetailDialog({ item, canEdit, busy, onClose, onApprove, onReject, onCom
         <dl className="grid grid-cols-[150px_1fr] gap-y-1.5 text-sm">
           <dt className="text-muted-foreground">Fecha del traslado</dt><dd className="flex items-center gap-1.5"><CalendarDays className="size-4 text-muted-foreground" />{dmy(item.date)}</dd>
           {item.status === 'Completado' && <><dt className="text-muted-foreground">Fecha de recepción</dt><dd>{dateTime(item.completedAt)}</dd></>}
-          {item.status === 'Completado' && <><dt className="text-muted-foreground">Conformidad</dt><dd>{item.conformity || 'Conforme'}{item.receivedName ? ` · recibió ${item.receivedName}` : ''}</dd></>}
+          {item.status === 'Completado' && <><dt className="text-muted-foreground">Recibido por</dt><dd>{[item.receivedName, item.receivedRole].filter(Boolean).join(' · ') || '—'}</dd></>}
+          {item.status === 'Completado' && <><dt className="text-muted-foreground">Conformidad</dt><dd>{item.conformity || 'Conforme'}</dd></>}
+          {item.status === 'Completado' && <><dt className="text-muted-foreground">Observaciones de recepción</dt><dd>{item.receptionNote || '—'}</dd></>}
           <dt className="text-muted-foreground">Responsable</dt><dd>{item.responsible || '—'}</dd>
           <dt className="text-muted-foreground">Observaciones</dt><dd>{item.notes || '—'}</dd>
         </dl>
