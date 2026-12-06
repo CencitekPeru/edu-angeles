@@ -34,6 +34,7 @@ const TAB_INFO = {
 }
 const dmy = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—')
 const dateTime = (value) => (value ? `${dmy(value)} ${value.slice(11, 16)}` : '—')
+const normalizeSearch = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 function TypeChip({ type }) {
   const sedes = type === 'sedes'
@@ -403,10 +404,13 @@ function TransferForm({ item, initialType, sedes, onClose, onSaved }) {
     if (!origin) return []
     return [
       ...equipment.filter((entry) => Number(entry.placeId) === Number(origin.id)).map((entry) => ({
-        key: `equipo:${entry.id}`, kind: 'equipo', refId: entry.id, code: entry.patrimonial || entry.serial || entry.code, name: entry.name, type: entry.type, place: entry.place, max: 1,
+        key: `equipo:${entry.id}`, kind: 'equipo', refId: entry.id, code: entry.patrimonial || entry.code || entry.serial, identifiers: [entry.patrimonial, entry.code, entry.serial].filter(Boolean),
+        searchTerms: [entry.category, entry.brand, entry.model, entry.mac, entry.processor, entry.ram, entry.storage].filter(Boolean),
+        name: entry.name, type: entry.type, place: entry.place, max: 1,
       })),
       ...materials.filter((entry) => entry.place === origin.name && Number(entry.quantity) > 0).map((entry) => ({
-        key: `material:${entry.id}`, kind: 'material', refId: entry.id, code: entry.codMinedu || '—', name: entry.name, type: entry.type || entry.category, place: entry.place, max: Number(entry.quantity),
+        key: `material:${entry.id}`, kind: 'material', refId: entry.id, code: entry.codMinedu || '—', identifiers: [entry.codMinedu].filter(Boolean),
+        searchTerms: [entry.category, entry.type].filter(Boolean), name: entry.name, type: entry.type || entry.category, place: entry.place, max: Number(entry.quantity),
       })),
     ]
   }, [origin, equipment, materials])
@@ -604,9 +608,12 @@ function ItemPicker({ available, picked, origin, onClose, onAdd }) {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState('')
   const [chosen, setChosen] = useState([])
-  const term = query.trim().toLowerCase()
+  const terms = normalizeSearch(query).trim().split(/\s+/).filter(Boolean)
   const free = available.filter((entry) => !picked[entry.key])
-  const shown = free.filter((entry) => (!kind || entry.kind === kind) && (!term || `${entry.code} ${entry.name} ${entry.type}`.toLowerCase().includes(term)))
+  const shown = free.filter((entry) => {
+    const searchable = normalizeSearch([entry.name, entry.type, entry.kind, ...entry.identifiers, ...entry.searchTerms].join(' '))
+    return (!kind || entry.kind === kind) && terms.every((term) => searchable.includes(term))
+  })
   const toggle = (key) => setChosen(chosen.includes(key) ? chosen.filter((item) => item !== key) : [...chosen, key])
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
@@ -616,7 +623,7 @@ function ItemPicker({ available, picked, origin, onClose, onAdd }) {
           <DialogDescription>Bienes registrados en {origin?.name}. Marca los que se trasladan.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-2 sm:grid-cols-[1fr_180px]">
-          <span className="relative"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-8" autoFocus placeholder="Buscar por código, serie o denominación…" value={query} onChange={(event) => setQuery(event.target.value)} /></span>
+          <span className="relative"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-8" autoFocus placeholder="Buscar por código, serie, nombre, marca…" value={query} onChange={(event) => setQuery(event.target.value)} /></span>
           <Select value={kind} onChange={setKind} options={[{ value: '', label: 'Todas las categorías' }, { value: 'equipo', label: 'Tecnológico' }, { value: 'material', label: 'Mobiliario' }]} />
         </div>
         <ul className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-lg border border-border">
@@ -625,7 +632,7 @@ function ItemPicker({ available, picked, origin, onClose, onAdd }) {
               <label className={cn('flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50', chosen.includes(entry.key) && 'bg-primary/5')}>
                 <input type="checkbox" checked={chosen.includes(entry.key)} onChange={() => toggle(entry.key)} />
                 {entry.kind === 'equipo' ? <Monitor className="size-4 shrink-0 text-muted-foreground" /> : <Box className="size-4 shrink-0 text-muted-foreground" />}
-                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{entry.name}</span><span className="text-xs text-muted-foreground">{[entry.code, entry.type, entry.kind === 'material' ? `${entry.max} unidad(es)` : ''].filter(Boolean).join(' · ')}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{entry.name}</span><span className="text-xs text-muted-foreground">{[...new Set([...entry.identifiers, entry.type, entry.kind === 'material' ? `${entry.max} unidad(es)` : ''].filter(Boolean))].join(' · ')}</span></span>
                 <CategoryChip kind={entry.kind} />
               </label>
             </li>
