@@ -46,6 +46,7 @@ import {
   BookMarked,
   ArrowLeftRight,
   Handshake,
+  Award,
 } from 'lucide-react'
 import { SCHOOL } from '../lib/school'
 import schoolLogo from '../assets/logo-colegio.jpg'
@@ -101,6 +102,8 @@ const adminNav = [
           { to: '/admin/asistencia/reportes', label: 'Reportes', icon: BarChart3 },
         ],
       },
+      // Panel and «Reportes académicos» (opened from the panel) share one entry.
+      { to: '/admin/resultados', label: 'Resultados académicos', icon: Award },
       {
         label: 'Reuniones de padres y multas',
         icon: Users,
