@@ -13,10 +13,10 @@
 export const ACHIEVEMENT_LEVELS = ['AD', 'A', 'B', 'C']
 
 export const LEVEL_META = {
-  AD: { label: 'Logro destacado', color: '#2563eb', chip: 'bg-[#16a34a] text-white border-[#15803d]', soft: 'bg-[#dcfce7] text-[#166534] border-[#bbf7d0] dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/30' },
-  A: { label: 'Logro esperado', color: '#16a34a', chip: 'bg-[#22c55e] text-white border-[#16a34a]', soft: 'bg-[#dcfce7] text-[#166534] border-[#bbf7d0] dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/30' },
-  B: { label: 'En proceso', color: '#eab308', chip: 'bg-[#facc15] text-[#422006] border-[#eab308]', soft: 'bg-[#fef9c3] text-[#854d0e] border-[#fde68a] dark:bg-amber-500/15 dark:text-amber-200 dark:border-amber-500/30' },
-  C: { label: 'En inicio', color: '#ef4444', chip: 'bg-[#ef4444] text-white border-[#dc2626]', soft: 'bg-[#fee2e2] text-[#991b1b] border-[#fecaca] dark:bg-red-500/15 dark:text-red-200 dark:border-red-500/30' },
+  AD: { label: 'Logro destacado', color: '#16a34a', chip: 'bg-[#16a34a] text-white border-[#15803d]', soft: 'bg-[#dcfce7] text-[#166534] border-[#bbf7d0] dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/30', head: 'bg-[#bbf7d0] text-[#14532d]' },
+  A: { label: 'Logro esperado', color: '#2563eb', chip: 'bg-[#22c55e] text-white border-[#16a34a]', soft: 'bg-[#dcfce7] text-[#166534] border-[#bbf7d0] dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/30', head: 'bg-[#bfdbfe] text-[#1e3a8a]' },
+  B: { label: 'En proceso', color: '#eab308', chip: 'bg-[#facc15] text-[#422006] border-[#eab308]', soft: 'bg-[#fef9c3] text-[#854d0e] border-[#fde68a] dark:bg-amber-500/15 dark:text-amber-200 dark:border-amber-500/30', head: 'bg-[#fef08a] text-[#713f12]' },
+  C: { label: 'En inicio', color: '#ef4444', chip: 'bg-[#ef4444] text-white border-[#dc2626]', soft: 'bg-[#fee2e2] text-[#991b1b] border-[#fecaca] dark:bg-red-500/15 dark:text-red-200 dark:border-red-500/30', head: 'bg-[#fecaca] text-[#7f1d1d]' },
 }
 
 export const PERIODS = [1, 2, 3, 4]

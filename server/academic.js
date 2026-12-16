@@ -239,7 +239,10 @@ export function academicRouter() {
     const byPeriod = PERIODS.map((period) => ({ period, counts: distributionOf(period) }))
     const period = filters.period || [...PERIODS].reverse().find((item) => perPeriod[item].size) || 1
 
-    // Section status: «Completo» when every student has every expected competency, «Pendiente» when some are missing, null when nothing yet.
+    // Section status per bimester: «complete» when every student has every expected competency, «progress» when
+    // some are registered, «pending» when nothing is registered yet but other sections already started that bimester,
+    // and null (sin registro) when no section has results in it.
+    const started = Object.fromEntries(PERIODS.map((item) => [item, perPeriod[item].size > 0]))
     const sectionStatus = sections.map((section) => {
       const expected = Number(section.students) * expectedCount(section.level, filters.area)
       const status = {}
@@ -252,8 +255,8 @@ export function academicRouter() {
             registered += Object.keys(competencies).filter((competency) => Number(competency) <= max).length
           }
         }
-        status[item] = registered === 0 ? null : registered >= expected ? 'complete' : 'pending'
-        if (status[item] === 'pending') status[`${item}Progress`] = expected ? Math.round((registered / expected) * 100) : 0
+        status[item] = registered === 0 ? (started[item] ? 'pending' : null) : registered >= expected ? 'complete' : 'progress'
+        if (status[item] === 'progress') status[`${item}Progress`] = expected ? Math.round((registered / expected) * 100) : 0
       }
       return { level: section.level, grade: section.grade, section: section.section, students: Number(section.students), status }
     })
@@ -511,38 +514,30 @@ export function academicRouter() {
   }))
 
   /**
-   * Heat map: share of students at A or AD (the expected level or above) for each section × area
-   * in a bimester. Each cell also carries the distribution of levels.
+   * Everything the unified page needs for its charts and tabs, in one compact answer: the students of the filters
+   * and their results as rows [studentId, period, area, competency, level]. Statistics are worked out in the
+   * browser (src/lib/academicStats.js) so every tab uses the same numbers.
    */
-  router.get('/api/academic/heatmap', wrap(async (req, res) => {
+  router.get('/api/academic/data', wrap(async (req, res) => {
     const filters = readFilters(req.query)
     if (!filters.level) return res.status(400).json({ ok: false, error: 'Selecciona el nivel educativo.' })
-    const period = filters.period || 1
-    const { where, params } = studentWhere({ ...filters, area: '' })
+    const { where, params } = studentWhere(filters)
+    const [students] = await getPool().query(
+      `SELECT s.id, s.code, s.dni, s.first_names, s.last_names, s.level, s.grade, s.section FROM students s
+       WHERE ${where} ORDER BY s.grade, s.section, s.last_names, s.first_names`, params,
+    )
     const [rows] = await getPool().query(
-      `SELECT r.student_id, r.area, r.achievement, s.grade, s.section FROM academic_results r JOIN students s ON s.id = r.student_id
-       WHERE ${where} AND r.year = ? AND r.period = ?`, [...params, filters.year, period],
+      `SELECT r.student_id, r.period, r.area, r.competency, r.achievement FROM academic_results r JOIN students s ON s.id = r.student_id
+       WHERE ${where} AND r.year = ? ${filters.area ? 'AND r.area = ?' : ''} ORDER BY r.period`,
+      [...params, filters.year, ...(filters.area ? [filters.area] : [])],
     )
-    const cells = new Map()
-    for (const row of rows) {
-      const key = `${row.grade}|${row.section}|${row.area}`
-      if (!cells.has(key)) cells.set(key, new Map())
-      const students = cells.get(key)
-      if (!students.has(row.student_id)) students.set(row.student_id, [])
-      students.get(row.student_id).push(row.achievement)
-    }
-    const result = []
-    for (const [key, students] of cells) {
-      const [grade, section, area] = key.split('|')
-      const counts = emptyCounts()
-      for (const levels of students.values()) counts[combinedLevel(levels)] += 1
-      const total = students.size
-      result.push({ grade, section, area, total, counts, achieved: total ? Math.round(((counts.AD + counts.A) / total) * 1000) / 10 : 0 })
-    }
-    const [sections] = await getPool().query(
-      `SELECT DISTINCT s.grade, s.section FROM students s WHERE ${where} ORDER BY s.grade, s.section`, params,
-    )
-    res.json({ ok: true, period, level: filters.level, year: filters.year, areas: areasOf(filters.level).map((area) => area.name), sections, cells: result })
+    const known = new Set(areasOf(filters.level).map((area) => area.name))
+    res.json({
+      ok: true,
+      filters,
+      students: students.map(mapRosterStudent),
+      results: rows.filter((row) => known.has(row.area)).map((row) => [row.student_id, row.period, row.area, row.competency, row.achievement]),
+    })
   }))
 
   return router

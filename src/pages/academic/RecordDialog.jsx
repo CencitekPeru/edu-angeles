@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle, Building2, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardPen, GraduationCap, History, Info, Loader2, RotateCcw, Save, Search, UserRound, Users, X,
+  AlertTriangle, Building2, Check, CheckCircle2, CircleDashed, ClipboardList, Clock3, Hourglass, ChevronDown, ChevronLeft, ChevronRight, ClipboardPen, GraduationCap, History, Info, Loader2, RotateCcw, Save, Search, UserRound, Users, X,
 } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useApp } from '../../context/AppContext'
-import { ACHIEVEMENT_LEVELS, LEVEL_META, areaOf, gradeKey, splitGradeKey } from '../../lib/academic'
+import { ACHIEVEMENT_LEVELS, LEVEL_META, PERIODS, PERIOD_SHORT, areaOf, gradeKey, splitGradeKey } from '../../lib/academic'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -52,6 +52,7 @@ export default function RecordDialog({ initial, settings, canEditExisting, onClo
   const [confirmOverwrite, setConfirmOverwrite] = useState(false)
   const [pending, setPending] = useState(null) // action waiting for «save / discard» when there are unsaved changes
   const [advance, setAdvance] = useState(true)
+  const [statusVersion, setStatusVersion] = useState(0)
 
   const dirty = !same(draft, saved)
   const students = roster.students
@@ -142,6 +143,7 @@ export default function RecordDialog({ initial, settings, canEditExisting, onClo
     const parts = [result.created && `${result.created} nuevo(s)`, result.updated && `${result.updated} actualizado(s)`, result.removed && `${result.removed} quitado(s)`].filter(Boolean)
     toast(`Resultados de ${student.fullName} guardados${parts.length ? `: ${parts.join(', ')}` : ''}.`)
     onSaved?.()
+    setStatusVersion((value) => value + 1)
     if (then) return then()
     if (advance) {
       const next = updatedStudents.slice(index + 1).find((item) => filledCount(item.results[filters.area], competencies.length) < competencies.length)
@@ -160,7 +162,7 @@ export default function RecordDialog({ initial, settings, canEditExisting, onClo
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) guard(onClose) }}>
-      <DialogContent className="max-h-[94vh] gap-0 overflow-y-auto p-0 sm:max-w-4xl" showCloseButton={false}>
+      <DialogContent className="max-h-[94vh] gap-0 overflow-y-auto p-0 sm:max-w-6xl" showCloseButton={false}>
         <div className="flex items-start gap-4 border-b border-border px-6 py-5">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><ClipboardPen className="size-6" /></span>
           <div className="min-w-0 flex-1">
@@ -187,107 +189,112 @@ export default function RecordDialog({ initial, settings, canEditExisting, onClo
             <LabeledSelect label="Área curricular" required value={filters.area} onChange={(value) => changeFilter('area', value)} options={areaChoices(level, 'Selecciona')} />
           </div>
 
-          {!ready ? (
-            <p className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground"><Info className="size-4 text-primary" /> Elige grado, sección y área curricular para ver la lista de estudiantes.</p>
-          ) : roster.loading ? (
-            <p className="flex items-center gap-2 px-1 py-6 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Cargando estudiantes…</p>
-          ) : !students.length ? (
-            <p className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground"><Users className="size-4" /> No hay estudiantes activos en {gradeChoices(level).find((item) => item.value === filters.grade)?.label} «{filters.section}».</p>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="min-w-[260px] flex-1">
-                  <p className="mb-1 text-xs font-semibold text-foreground/80">Estudiante <span className="text-destructive">*</span></p>
-                  <StudentPicker students={students} value={studentId} area={filters.area} total={competencies.length} onChange={goTo} />
-                </div>
-                <span className="flex h-10 items-center gap-2 rounded-lg bg-slate-100 px-3 text-sm text-primary dark:bg-muted">
-                  <Users className="size-4" /> Estudiante <b className="tabular-nums">{index + 1} de {students.length}</b>
-                </span>
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" size="icon" className="size-10" disabled={index <= 0} onClick={() => goTo(students[index - 1]?.id)} aria-label="Estudiante anterior"><ChevronLeft /></Button>
-                  <Button type="button" size="icon" className="size-10" disabled={index >= students.length - 1} onClick={() => goTo(students[index + 1]?.id)} aria-label="Estudiante siguiente"><ChevronRight /></Button>
-                </div>
-              </div>
-              <p className="-mt-1 text-xs text-muted-foreground">{sectionDone} de {students.length} estudiantes con todas las competencias de {filters.area} registradas.</p>
-
-              {!loadingStudent && registered > 0 && (
-                <div className="flex items-start gap-2 rounded-lg border border-[#cfd8ea] bg-[#f2f5fb] px-3 py-2 text-xs text-[#1e3a8a] dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
-                  <History className="mt-0.5 size-4 shrink-0" />
-                  <span>
-                    Este estudiante ya tiene {registered} resultado(s) en {filters.area} para este bimestre; se cargaron para revisarlos o corregirlos. Guardar no crea un registro nuevo: actualiza el existente.
-                    {lastUpdate?.at && <> Última actualización: {dateTime(lastUpdate.at)}{lastUpdate.by ? ` por ${lastUpdate.by}` : ''}{lastUpdate.source === 'siagie' ? ' (importación SIAGIE)' : ''}.</>}
-                    {!canEditExisting && ' Solo puedes completar las competencias que faltan.'}
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="min-w-0 space-y-4">
+            {!ready ? (
+              <p className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground"><Info className="size-4 text-primary" /> Elige grado, sección y área curricular para ver la lista de estudiantes.</p>
+            ) : roster.loading ? (
+              <p className="flex items-center gap-2 px-1 py-6 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Cargando estudiantes…</p>
+            ) : !students.length ? (
+              <p className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground"><Users className="size-4" /> No hay estudiantes activos en {gradeChoices(level).find((item) => item.value === filters.grade)?.label} «{filters.section}».</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="min-w-[260px] flex-1">
+                    <p className="mb-1 text-xs font-semibold text-foreground/80">Estudiante <span className="text-destructive">*</span></p>
+                    <StudentPicker students={students} value={studentId} area={filters.area} total={competencies.length} onChange={goTo} />
+                  </div>
+                  <span className="flex h-10 items-center gap-2 rounded-lg bg-slate-100 px-3 text-sm text-primary dark:bg-muted">
+                    <Users className="size-4" /> Estudiante <b className="tabular-nums">{index + 1} de {students.length}</b>
                   </span>
+                  <div className="flex gap-2">
+                    <Button type="button" variant="outline" size="icon" className="size-10" disabled={index <= 0} onClick={() => goTo(students[index - 1]?.id)} aria-label="Estudiante anterior"><ChevronLeft /></Button>
+                    <Button type="button" size="icon" className="size-10" disabled={index >= students.length - 1} onClick={() => goTo(students[index + 1]?.id)} aria-label="Estudiante siguiente"><ChevronRight /></Button>
+                  </div>
                 </div>
-              )}
+                <p className="-mt-1 text-xs text-muted-foreground">{sectionDone} de {students.length} estudiantes con todas las competencias de {filters.area} registradas.</p>
 
-              <div className="overflow-hidden rounded-xl border border-border">
-                <table className="w-full text-sm">
-                  <thead className="bg-slate-50 text-xs text-foreground/80 dark:bg-muted/40">
-                    <tr>
-                      <th className="w-16 px-4 py-2.5 text-left font-bold">N.°</th>
-                      <th className="px-3 py-2.5 text-left font-bold">Competencia del área <span className="font-medium text-muted-foreground">({filters.area})</span></th>
-                      <th className="w-[270px] px-3 py-2.5 text-center font-bold">Nivel de logro</th>
-                    </tr>
-                  </thead>
-                  <tbody className={cn(loadingStudent && 'opacity-50')}>
-                    {competencies.map((name, offset) => {
-                      const competency = offset + 1
-                      const current = draft[competency] || null
-                      const before = saved[competency] || null
-                      const changed = before && current !== before
-                      const locked = Boolean(before) && !canEditExisting
-                      return (
-                        <tr key={name} className={cn('border-t border-border/70', changed && 'bg-amber-50/70 dark:bg-amber-500/10')}>
-                          <td className="px-4 py-2.5 font-bold">C{competency}</td>
-                          <td className="px-3 py-2.5">
-                            {name}
-                            {changed && <span className="mt-0.5 block text-xs font-semibold text-[#8a5a12] dark:text-amber-300">Registrado: {before} → {current ? `cambiará a ${current}` : 'se quitará'}</span>}
-                          </td>
-                          <td className="px-3 py-2">
-                            <div className="flex justify-center gap-2" role="radiogroup" aria-label={`Nivel de logro C${competency}`}>
-                              {ACHIEVEMENT_LEVELS.map((value) => {
-                                const active = current === value
-                                return (
-                                  <button key={value} type="button" role="radio" aria-checked={active} disabled={loadingStudent || (locked && !active)}
-                                    onClick={() => pick(competency, value)} title={LEVEL_META[value].label}
-                                    className={cn('h-8 w-14 rounded-md border text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
-                                      active ? LEVEL_META[value].chip : 'border-border bg-card text-foreground hover:bg-muted')}>
-                                    {value}
-                                  </button>
-                                )
-                              })}
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                {!loadingStudent && registered > 0 && (
+                  <div className="flex items-start gap-2 rounded-lg border border-[#cfd8ea] bg-[#f2f5fb] px-3 py-2 text-xs text-[#1e3a8a] dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
+                    <History className="mt-0.5 size-4 shrink-0" />
+                    <span>
+                      Este estudiante ya tiene {registered} resultado(s) en {filters.area} para este bimestre; se cargaron para revisarlos o corregirlos. Guardar no crea un registro nuevo: actualiza el existente.
+                      {lastUpdate?.at && <> Última actualización: {dateTime(lastUpdate.at)}{lastUpdate.by ? ` por ${lastUpdate.by}` : ''}{lastUpdate.source === 'siagie' ? ' (importación SIAGIE)' : ''}.</>}
+                      {!canEditExisting && ' Solo puedes completar las competencias que faltan.'}
+                    </span>
+                  </div>
+                )}
 
-              {confirmOverwrite && (
-                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#ead9b8] bg-[#fbf6ec] px-4 py-3 text-sm text-[#8a5a12] dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                  <AlertTriangle className="size-5 shrink-0" />
-                  <span className="min-w-0 flex-1">
-                    Vas a reemplazar {overwrites.length} resultado(s) ya registrado(s) de {student?.fullName}: {overwrites.map((competency) => `C${competency} ${saved[competency]} → ${draft[competency] || 'vacío'}`).join(', ')}. ¿Confirmas?
-                  </span>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setConfirmOverwrite(false)}>Revisar</Button>
-                  <Button type="button" size="sm" onClick={() => save()} disabled={saving}>Sí, reemplazar</Button>
+                <div className="overflow-hidden rounded-xl border border-border">
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-50 text-xs text-foreground/80 dark:bg-muted/40">
+                      <tr>
+                        <th className="w-16 px-4 py-2.5 text-left font-bold">N.°</th>
+                        <th className="px-3 py-2.5 text-left font-bold">Competencia del área <span className="font-medium text-muted-foreground">({filters.area})</span></th>
+                        <th className="w-[270px] px-3 py-2.5 text-center font-bold">Nivel de logro</th>
+                      </tr>
+                    </thead>
+                    <tbody className={cn(loadingStudent && 'opacity-50')}>
+                      {competencies.map((name, offset) => {
+                        const competency = offset + 1
+                        const current = draft[competency] || null
+                        const before = saved[competency] || null
+                        const changed = before && current !== before
+                        const locked = Boolean(before) && !canEditExisting
+                        return (
+                          <tr key={name} className={cn('border-t border-border/70', changed && 'bg-amber-50/70 dark:bg-amber-500/10')}>
+                            <td className="px-4 py-2.5 font-bold">C{competency}</td>
+                            <td className="px-3 py-2.5">
+                              {name}
+                              {changed && <span className="mt-0.5 block text-xs font-semibold text-[#8a5a12] dark:text-amber-300">Registrado: {before} → {current ? `cambiará a ${current}` : 'se quitará'}</span>}
+                            </td>
+                            <td className="px-3 py-2">
+                              <div className="flex justify-center gap-2" role="radiogroup" aria-label={`Nivel de logro C${competency}`}>
+                                {ACHIEVEMENT_LEVELS.map((value) => {
+                                  const active = current === value
+                                  return (
+                                    <button key={value} type="button" role="radio" aria-checked={active} disabled={loadingStudent || (locked && !active)}
+                                      onClick={() => pick(competency, value)} title={LEVEL_META[value].label}
+                                      className={cn('h-8 w-14 rounded-md border text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                                        active ? LEVEL_META[value].chip : 'border-border bg-card text-foreground hover:bg-muted')}>
+                                      {value}
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-              )}
 
-              {pending && (
-                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#ead9b8] bg-[#fbf6ec] px-4 py-3 text-sm text-[#8a5a12] dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                  <AlertTriangle className="size-5 shrink-0" />
-                  <span className="min-w-0 flex-1">Tienes cambios sin guardar de {student?.fullName}.</span>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setPending(null)}>Seguir editando</Button>
-                  <Button type="button" variant="outline" size="sm" onClick={() => { const action = pending; setPending(null); setDraft(saved); action() }}>Descartar</Button>
-                  <Button type="button" size="sm" disabled={saving} onClick={() => { const action = pending; setPending(null); if (overwrites.length) { setConfirmOverwrite(true); toast('Confirma el reemplazo de los resultados registrados antes de continuar.', 'bad') } else save({ then: action }) }}>Guardar y continuar</Button>
-                </div>
-              )}
-            </>
-          )}
+                {confirmOverwrite && (
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#ead9b8] bg-[#fbf6ec] px-4 py-3 text-sm text-[#8a5a12] dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                    <AlertTriangle className="size-5 shrink-0" />
+                    <span className="min-w-0 flex-1">
+                      Vas a reemplazar {overwrites.length} resultado(s) ya registrado(s) de {student?.fullName}: {overwrites.map((competency) => `C${competency} ${saved[competency]} → ${draft[competency] || 'vacío'}`).join(', ')}. ¿Confirmas?
+                    </span>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setConfirmOverwrite(false)}>Revisar</Button>
+                    <Button type="button" size="sm" onClick={() => save()} disabled={saving}>Sí, reemplazar</Button>
+                  </div>
+                )}
+
+                {pending && (
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#ead9b8] bg-[#fbf6ec] px-4 py-3 text-sm text-[#8a5a12] dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                    <AlertTriangle className="size-5 shrink-0" />
+                    <span className="min-w-0 flex-1">Tienes cambios sin guardar de {student?.fullName}.</span>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setPending(null)}>Seguir editando</Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => { const action = pending; setPending(null); setDraft(saved); action() }}>Descartar</Button>
+                    <Button type="button" size="sm" disabled={saving} onClick={() => { const action = pending; setPending(null); if (overwrites.length) { setConfirmOverwrite(true); toast('Confirma el reemplazo de los resultados registrados antes de continuar.', 'bad') } else save({ then: action }) }}>Guardar y continuar</Button>
+                  </div>
+                )}
+              </>
+            )}
+            </div>
+            <SectionStatusPanel year={filters.year} level={level} area={filters.area} grade={grade} section={filters.section} version={statusVersion} />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 border-t border-border bg-slate-50/60 px-6 py-4 dark:bg-muted/20">
@@ -405,5 +412,70 @@ function StudentPicker({ students, value, area, total, onChange }) {
         </div>
       )}
     </div>
+  )
+}
+
+const STATUS_META = {
+  complete: { label: 'Completo', icon: CheckCircle2, className: 'border-[#c9dccf] bg-[#f1f7f3] text-[#2f6447] dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300' },
+  progress: { label: 'En proceso', icon: Clock3, className: 'border-[#bfdbfe] bg-[#eff6ff] text-[#1d4ed8] dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300' },
+  pending: { label: 'Pendiente', icon: Hourglass, className: 'border-[#ead9b8] bg-[#fbf6ec] text-[#8a5a12] dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300' },
+}
+
+function StatusBadge({ value, progress }) {
+  const meta = STATUS_META[value]
+  if (!meta) return <span className="text-muted-foreground" title="Sin registro">—</span>
+  return (
+    <span className={cn('inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border px-1 py-0.5 text-[9.5px] font-semibold [&_svg]:size-2.5', meta.className)} title={progress != null ? `${progress}% registrado` : meta.label}>
+      <meta.icon />{meta.label}
+    </span>
+  )
+}
+
+/**
+ * Progress of every section of the level in the chosen area (or every area), per bimester, so the person
+ * registering sees at a glance which sections are complete, in progress, pending or without records.
+ */
+function SectionStatusPanel({ year, level, area, grade, section, version }) {
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    let active = true
+    const params = new URLSearchParams(Object.entries({ year, level, area }).filter(([, value]) => value))
+    api(`/api/academic/summary?${params}`).then((result) => { if (active) setRows(result.ok ? result.sectionStatus : []) })
+    return () => { active = false }
+  }, [year, level, area, version])
+  return (
+    <section className="rounded-xl border border-border bg-slate-50/60 p-3 dark:bg-muted/20">
+      <h3 className="mb-0.5 flex items-center gap-2 text-sm font-bold"><ClipboardList className="size-4 text-primary" /> Estado por sección</h3>
+      <p className="mb-2 text-[11px] text-muted-foreground">{level} · {area || 'todas las áreas'} · {year}</p>
+      {!rows ? <p className="flex items-center gap-2 py-4 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Cargando…</p> : !rows.length ? <p className="py-4 text-xs text-muted-foreground">No hay secciones con estudiantes.</p> : (
+        <div className="max-h-[300px] overflow-auto">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-slate-50 text-foreground/80 dark:bg-muted">
+              <tr>
+                <th className="px-1 py-1.5 text-left font-bold">Grado</th>
+                <th className="px-1 py-1.5 text-center font-bold">Secc.</th>
+                {PERIODS.map((period) => <th key={period} className="px-1 py-1.5 text-center font-bold">{PERIOD_SHORT[period]}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const current = row.grade === grade && row.section === section
+                return (
+                  <tr key={`${row.grade}${row.section}`} className={cn('border-t border-border/60', current && 'bg-blue-50 font-semibold dark:bg-blue-500/10')}>
+                    <td className="px-1 py-1.5">{row.grade.replace('°', '.°')}</td>
+                    <td className="px-1 py-1.5 text-center">{row.section}</td>
+                    {PERIODS.map((period) => <td key={period} className="px-0.5 py-1.5 text-center"><StatusBadge value={row.status[period]} progress={row.status[`${period}Progress`]} /></td>)}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="mt-2 flex flex-wrap gap-1.5 border-t border-border pt-2">
+        {Object.keys(STATUS_META).map((key) => <StatusBadge key={key} value={key} />)}
+        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-1.5 py-0.5 text-[10.5px] font-semibold text-muted-foreground"><CircleDashed className="size-3" />— Sin registro</span>
+      </div>
+    </section>
   )
 }

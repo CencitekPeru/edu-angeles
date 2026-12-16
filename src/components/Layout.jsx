@@ -102,8 +102,8 @@ const adminNav = [
           { to: '/admin/asistencia/reportes', label: 'Reportes', icon: BarChart3 },
         ],
       },
-      // Panel and «Reportes académicos» (opened from the panel) share one entry.
-      { to: '/admin/resultados', label: 'Resultados académicos', icon: Award },
+      // Unified module: record, analysis and reports of the achievement levels by competency.
+      { to: '/admin/resultados', label: 'Resultados de Aprendizaje', icon: Award },
       {
         label: 'Reuniones de padres y multas',
         icon: Users,
