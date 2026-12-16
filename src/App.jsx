@@ -47,6 +47,7 @@ import GuardianFinesPage from './pages/guardians/Fines'
 import GuardianLookupPage from './pages/guardians/Lookup'
 import ParentLogin from './pages/parents/ParentLogin'
 import ParentPortal from './pages/parents/ParentPortal'
+import AcademicResults from './pages/academic/Results'
 
 function NewRequestRoute() {
   const navigate = useNavigate()
@@ -132,6 +133,8 @@ function Gate() {
             <Route path="/admin/asistencia/qr" element={<QrCodesPage />} />
             <Route path="/admin/asistencia/historial" element={<AttendanceHistory />} />
             <Route path="/admin/asistencia/reportes" element={<AttendanceReports />} />
+            <Route path="/admin/resultados" element={<AcademicResults />} />
+            <Route path="/admin/resultados/reportes" element={<Navigate to="/admin/resultados" replace />} />
             <Route path="/admin/horarios" element={<FixedHoursPage />} />
             <Route path="/admin/solicitudes" element={<AdminRequests />} />
             <Route path="/admin/calendario" element={<CalendarPage />} />

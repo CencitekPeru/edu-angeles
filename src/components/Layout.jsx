@@ -46,6 +46,7 @@ import {
   BookMarked,
   ArrowLeftRight,
   Handshake,
+  Award,
 } from 'lucide-react'
 import { SCHOOL } from '../lib/school'
 import schoolLogo from '../assets/logo-colegio.jpg'
@@ -101,6 +102,8 @@ const adminNav = [
           { to: '/admin/asistencia/reportes', label: 'Reportes', icon: BarChart3 },
         ],
       },
+      // Unified module: record, analysis and reports of the achievement levels by competency.
+      { to: '/admin/resultados', label: 'Resultados de Aprendizaje', icon: Award },
       {
         label: 'Reuniones de padres y multas',
         icon: Users,

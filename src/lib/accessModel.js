@@ -33,6 +33,7 @@ export const MODULES = [
   { key: 'reportes', label: 'Reportes de bienes', group: 'Gestión Tecnológica', paths: ['/admin/reportes'], api: ['/api/reports'], privateRead: true, actions: ['view', 'export'] },
   { key: 'estudiantes', label: 'Estudiantes', group: 'Gestión Escolar', paths: ['/admin/estudiantes'], api: ['/api/students'], privateRead: true },
   { key: 'asistencia', label: 'Asistencia estudiantil', group: 'Gestión Escolar', paths: ['/admin/asistencia'], api: ['/api/attendance', '/api/justifications'], privateRead: true },
+  { key: 'resultados', label: 'Resultados de Aprendizaje', group: 'Gestión Escolar', paths: ['/admin/resultados'], api: ['/api/academic'], privateRead: true },
   { key: 'padres', label: 'Reuniones de padres y multas', group: 'Gestión Escolar', paths: ['/admin/padres'], api: ['/api/parent-meetings', '/api/parent-fines', '/api/guardians'], privateRead: true },
   { key: 'psicologia', label: 'Atención psicológica', group: 'Gestión Escolar', paths: ['/admin/psicologia'], api: ['/api/psychology'], privateRead: true },
   { key: 'actividades', label: 'Calendario institucional (actividades)', group: 'Gestión Documental', paths: [], api: ['/api/activities', '/api/activity-tasks', '/api/activity-resources', '/api/activity-reports', '/api/commissions'], privateRead: true },
@@ -326,7 +327,7 @@ export function exportDenied(user, key) {
 export function firstPathFor(user) {
   // Modules in menu order: the first screen the user may open (a module with views goes to its first allowed view).
   const order = [['dashboard', '/admin'], ['inventario'], ['incidencias', '/admin/incidencias'], ['mantenimiento'], ['reportes', '/admin/reportes'], ['estudiantes', '/admin/estudiantes'],
-    ['asistencia'], ['padres'], ['psicologia'], ['documentos'], ['reservas'], ['usuarios'], ['configuracion', '/admin/configuracion']]
+    ['asistencia'], ['resultados'], ['padres'], ['psicologia'], ['documentos'], ['reservas'], ['usuarios'], ['configuracion', '/admin/configuracion']]
   for (const [key, path] of order) {
     if (!canSee(user, key)) continue
     if (path) return path

@@ -21,6 +21,7 @@ import { ensureMesaPartes, mesaPartesRouter } from './mesaPartes.js'
 import { ensureMallas, mallasRouter } from './mallas.js'
 import { ensureTransfers, transfersRouter } from './transfers.js'
 import { ensureLoans, loansRouter } from './loans.js'
+import { academicRouter, ensureAcademic } from './academic.js'
 import { initDb, mapNotification, mapRequest, mapUser, pool, resetAndSeed } from './db.js'
 import { EDITABLE_ROLES, permissionDiff, roleOriginal, customRoleList, isCustomRole, parseRoles, setCustomRoles, actionForRequest, apiAccessError, can, canSee, moduleForApi, parsePermissions, rolePermissions, setRolePermissions } from '../src/lib/accessModel.js'
 
@@ -68,6 +69,7 @@ app.use(mesaPartesRouter())
 app.use(mallasRouter())
 app.use(transfersRouter())
 app.use(loansRouter())
+app.use(academicRouter())
 app.use(adminRouter({
   // An imported dump may predate newer tables and columns: bring it up to the current structure.
   afterImport: async () => {
@@ -84,6 +86,7 @@ app.use(adminRouter({
     await ensureMallas()
     await ensureTransfers()
     await ensureLoans()
+    await ensureAcademic()
     await ensureRoles()
   },
 }))
@@ -677,6 +680,7 @@ if (process.env.NODE_ENV !== 'production') {
     await ensureMallas()
     await ensureTransfers()
     await ensureLoans()
+    await ensureAcademic()
     await ensureRoles()
     res.json({ ok: true })
   }))
@@ -730,6 +734,7 @@ initDb()
     await ensureMallas()
     await ensureTransfers()
     await ensureLoans()
+    await ensureAcademic()
     await ensureRoles()
     app.listen(config.port, '0.0.0.0', () => {
       console.log(`API de Nodo escuchando en el puerto ${config.port}`)
